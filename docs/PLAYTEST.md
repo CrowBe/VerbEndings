@@ -58,14 +58,17 @@ A Trial starts with one Verb Selection. Every Round then presents:
 4. the scored Experiment;
 5. Recall;
 6. Result Announcement; and
-7. an optional Thematic Moment when authored.
+7. a Thematic Moment, in which the Researcher speaks off the record about the
+   Experiment just completed.
 
 The Trial contains exactly three Rounds. After Round Three, the Subject with
 the sole highest Trial Score wins. A tie for First Place starts the Collapse;
 the last remaining Subject is the Trial Winner.
 
-The in-Experiment HUD shows the Objective, remaining time, Stability, Verb
-Expression cooldown and individual Round Score. Result Announcements show
+The in-Experiment HUD shows the Objective, remaining time, your Subject's Verb
+and Partner, Stability, Verb Expression cooldown and individual Round Score.
+During the Collapse it shows the Collapse stage and the number of Subjects
+remaining instead of an Objective and timer. Result Announcements show
 Round Scores and Trial Ranking. Do not rely on terminal or console output.
 
 ## Session Summary And Defect Reports
@@ -94,8 +97,9 @@ with:
 
 - Launch: the main menu appears and its diagnostics strip shows a build and
   seed.
-- Trial: complete Verb Selection, all three Pair Drafts, Experiments, Recalls
-  and Result Announcements, then observe a Trial Winner or Collapse winner.
+- Trial: complete Verb Selection, all three Pair Drafts, Experiments, Recalls,
+  Result Announcements and Thematic Moments, then observe a Trial Winner or
+  Collapse winner.
 - Multiplayer: confirm host and client show the same roster, Verbs, Pairs,
   Stability, scores and final result.
 - Diagnostics: press F8, copy the summary and confirm it identifies the build,

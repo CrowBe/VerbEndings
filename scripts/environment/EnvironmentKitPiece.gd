@@ -37,12 +37,25 @@ const KIND_NAMES: Array[StringName] = [
 	&"Panel",
 ]
 
+const GROUND_FLOOR_KINDS: Array[Kind] = [
+	Kind.FLOOR_BAY,
+	Kind.RADIAL_FLOOR_SEGMENT,
+	Kind.ANNULAR_FLOOR_SEGMENT,
+]
+const GROUND_TOP_TOLERANCE_M: float = 0.01
+
 @export var kind: Kind = Kind.FLOOR_BAY
 @export var dimensions: Vector3 = Vector3(2.0, 0.5, 2.0)
 @export var collision_enabled: bool = true
 @export var greybox_colour: Color = Color("c8ced1")
 @export var annular_radius_m: float = 0.0
 @export var annular_module_degrees: float = 0.0
+
+# Every piece with the same colour shares one material, and every box with the
+# same size and colour shares one mesh, so the renderer binds far fewer
+# resources. Nothing mutates a kit piece's visual resources after creation.
+static var _shared_materials: Dictionary = {}
+static var _shared_box_meshes: Dictionary = {}
 
 
 func _ready() -> void:
@@ -167,6 +180,7 @@ func _build_annular_prism() -> void:
 	var mesh_instance := MeshInstance3D.new()
 	mesh_instance.name = "Visual"
 	mesh_instance.mesh = mesh
+	_apply_shadow_policy(mesh_instance)
 	add_child(mesh_instance)
 	if not collision_enabled:
 		return
@@ -236,9 +250,11 @@ func _build_column() -> void:
 	mesh.bottom_radius = dimensions.z * 0.5
 	mesh.height = dimensions.y
 	mesh.radial_segments = 12
+	mesh.rings = 1
 	mesh.material = _material()
 	mesh_instance.mesh = mesh
 	mesh_instance.position.y = dimensions.y * 0.5
+	_apply_shadow_policy(mesh_instance)
 	add_child(mesh_instance)
 	if not collision_enabled:
 		return
@@ -258,11 +274,16 @@ func _build_column() -> void:
 func _build_box(node_name: StringName, size: Vector3, offset: Vector3) -> void:
 	var mesh_instance := MeshInstance3D.new()
 	mesh_instance.name = node_name
-	var mesh := BoxMesh.new()
-	mesh.size = size
-	mesh.material = _material()
+	var mesh_key := "%s|%s" % [size, greybox_colour.to_html()]
+	var mesh: BoxMesh = _shared_box_meshes.get(mesh_key)
+	if mesh == null:
+		mesh = BoxMesh.new()
+		mesh.size = size
+		mesh.material = _material()
+		_shared_box_meshes[mesh_key] = mesh
 	mesh_instance.mesh = mesh
 	mesh_instance.position = offset
+	_apply_shadow_policy(mesh_instance)
 	add_child(mesh_instance)
 	if not collision_enabled:
 		return
@@ -280,8 +301,22 @@ func _build_box(node_name: StringName, size: Vector3, offset: Vector3) -> void:
 	body.add_child(collision)
 
 
+## The dome shell is the ceiling the overhead fixtures hang beneath, so it
+## receives light but never blocks the key light from the Test Floors. A floor
+## whose top sits at ground level has nothing beneath it to shadow, so it skips
+## the shadow pass; elevated floors such as the Assignment Deck still cast.
+func _apply_shadow_policy(mesh_instance: MeshInstance3D) -> void:
+	var grounded_floor: bool = kind in GROUND_FLOOR_KINDS and is_inside_tree() \
+			and global_position.y + dimensions.y <= GROUND_TOP_TOLERANCE_M
+	if kind == Kind.DOME_SHELL_BAY or grounded_floor:
+		mesh_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
 func _material() -> StandardMaterial3D:
-	var material := StandardMaterial3D.new()
-	material.albedo_color = greybox_colour
-	material.roughness = 0.82
+	var material: StandardMaterial3D = _shared_materials.get(greybox_colour)
+	if material == null:
+		material = StandardMaterial3D.new()
+		material.albedo_color = greybox_colour
+		material.roughness = 0.82
+		_shared_materials[greybox_colour] = material
 	return material

@@ -79,6 +79,9 @@ func _run() -> void:
 			and not snapshot.lifecycle_text.contains("PVE") \
 			and not snapshot.lifecycle_text.contains("ENVIRONMENT"),
 			"development classifications do not reach the Brief")
+	_expect(snapshot.lifecycle_text.contains("RESEARCHER  ›") \
+			and snapshot.lifecycle_text.contains("YOUR VERB — BURN"),
+			"the Brief adds the Researcher's remark and the local Subject's Verb answer")
 
 	RoundManager.current_round_index = 1
 	ScoreManager.add_points(1, 25, "ENVIRONMENT", "test")
@@ -97,6 +100,49 @@ func _run() -> void:
 			and snapshot.critical_cue_text.contains("CRITICAL STABILITY") \
 			and snapshot.critical_cue_text.contains("◆"),
 			"Critical Stability uses text and shape as non-colour cues")
+	_expect(snapshot.hud_text.contains("SUBJECT 1 • BURN • PARTNER SUBJECT 2 — SHIELD"),
+			"the HUD names the local Subject's Verb and current Partner")
+	game.local_player.is_destabilised = true
+	presentation._refresh_hud()
+	snapshot = presentation.presentation_snapshot()
+	_expect(snapshot.critical_cue_visible \
+			and snapshot.critical_cue_text.contains("DESTABILISED — AWAITING RECALL"),
+			"a Destabilised Subject is told it is out until Recall")
+	game.local_player.is_destabilised = false
+
+	TrialCoordinator.current_phase = TrialCoordinator.Phase.COLLAPSE
+	CollapseManager.surviving_players.assign([1, 2])
+	presentation._on_phase_changed(TrialCoordinator.Phase.COLLAPSE, 3,
+			RoundManager.current_protocol)
+	presentation._refresh_hud()
+	snapshot = presentation.presentation_snapshot()
+	_expect(snapshot.hud_text.contains("SURVIVE") \
+			and snapshot.hud_text.contains("2 SUBJECTS REMAIN") \
+			and not snapshot.hud_text.contains("TIME REMAINING") \
+			and not snapshot.hud_text.contains(RoundManager.current_protocol.objective),
+			"the Collapse HUD replaces the last Protocol's objective and timer")
+	_expect(snapshot.researcher_caption_text.contains("RESEARCHER"),
+			"the Researcher reacts to the Collapse over live play")
+	CollapseManager.reset()
+	TrialCoordinator.current_phase = TrialCoordinator.Phase.EXPERIMENT_BRIEF
+
+	var containment: ExperimentProtocol = preload(
+			"res://resources/protocols/adaptive_containment.tres")
+	presentation._on_phase_changed(TrialCoordinator.Phase.THEMATIC_MOMENT, 1,
+			containment)
+	snapshot = presentation.presentation_snapshot()
+	_expect(snapshot.screen == TrialPresentation.SCREEN_THEMATIC_MOMENT \
+			and snapshot.lifecycle_text.contains("Residuals") \
+			and snapshot.lifecycle_text.contains("CONTINUE"),
+			"the Adaptive Containment Thematic Moment confirms the Residual reveal")
+	NetworkSession.mode = NetworkSession.Mode.CLIENT
+	presentation._on_phase_changed(TrialCoordinator.Phase.THEMATIC_MOMENT, 1,
+			containment)
+	snapshot = presentation.presentation_snapshot()
+	_expect(snapshot.lifecycle_text.contains("Waiting for the host") \
+			and not snapshot.lifecycle_text.contains("CONTINUE"),
+			"clients receive the Thematic Moment without advancing host state")
+	NetworkSession.mode = NetworkSession.Mode.LOCAL
 
 	presentation._show_result(1, ScoreManager.get_trial_ranking())
 	await get_tree().process_frame

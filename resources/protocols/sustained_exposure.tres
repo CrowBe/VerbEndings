@@ -13,4 +13,5 @@ verb_answers = {"Bounce": "Bank from the Gravity Funnel rim to reach an elevated
 completion_condition = "The exposure timer expires."
 duration_seconds = 180.0
 completion_mode = "TIMER"
+includes_thematic_moment = true
 classification = "ENVIRONMENT"

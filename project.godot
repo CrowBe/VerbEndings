@@ -104,3 +104,8 @@ show_diagnostics={
 [rendering]
 
 renderer/rendering_method="forward_plus"
+environment/ssao/quality=1
+environment/ssao/half_size=true
+environment/defaults/default_clear_color=Color(0.0901961, 0.129412, 0.14902, 1)
+lights_and_shadows/directional_shadow/size=2048
+anti_aliasing/quality/screen_space_aa=1

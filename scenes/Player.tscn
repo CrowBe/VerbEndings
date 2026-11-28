@@ -17,6 +17,8 @@ height = 1.2
 [sub_resource type="SphereMesh" id="SphereMesh_fist"]
 radius = 0.35
 height = 0.7
+radial_segments = 24
+rings = 12
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_hitbox"]
 size = Vector3(1.4, 1.4, 1.8)

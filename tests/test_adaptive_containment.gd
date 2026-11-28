@@ -39,6 +39,7 @@ func _run() -> void:
 	_test_facility_staged_wave(containment_round, compound)
 	_test_subject_operated_tools(containment_round, compound)
 	_test_configurable_pressure(containment_round)
+	await _test_active_residual_ceiling(containment_round)
 
 	fixture.queue_free()
 	await get_tree().process_frame
@@ -192,6 +193,25 @@ func _test_configurable_pressure(containment_round: PVERound) -> void:
 			"facility entry cadence still tightens over the Experiment")
 	_expect(containment_round.call("_current_strength_multiplier") > opening_strength,
 			"Residual strength still grows over the Experiment")
+
+
+func _test_active_residual_ceiling(containment_round: PVERound) -> void:
+	# Shutters and bait from earlier tests may still be active; the ceiling
+	# is independent of which openings remain available.
+	containment_round.max_active_residuals_per_subject = 3
+	for _wave: int in 6:
+		containment_round.spawn_wave()
+	for residual: Node in get_tree().get_nodes_in_group("residuals"):
+		residual.set_physics_process(false)
+	_expect(containment_round.active_residual_count() == 6,
+			"repeated waves stop at the active-Residual ceiling for two stable Subjects")
+	var first := containment_round.get_children().filter(
+			func(child: Node) -> bool: return child is Residual)[0] as Residual
+	first.take_hit(1000.0, 1)
+	await get_tree().process_frame
+	containment_round.spawn_wave()
+	_expect(containment_round.active_residual_count() == 6,
+			"Destabilising a Residual frees capacity for the next wave")
 
 
 func _expect(condition: bool, message: String) -> void:
