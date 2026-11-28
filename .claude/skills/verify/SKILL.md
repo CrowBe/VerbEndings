@@ -50,7 +50,7 @@ Write a step file: one step per line, `#` comments, and arguments quoted with `"
 
 | Step | Effect |
 | --- | --- |
-| `wait_screen <screen> [s]` | Wait for `TrialPresentation.current_screen`: `main_menu`, `verb_selection`, `pair_draft`, `experiment_brief`, `hud`, `result_announcement`, `trial_complete`. |
+| `wait_screen <screen> [s]` | Wait for `TrialPresentation.current_screen`: `main_menu`, `verb_selection`, `pair_draft`, `experiment_brief`, `hud`, `result_announcement`, `thematic_moment`, `trial_complete`. |
 | `wait_phase <PHASE> [s]` | Wait for the `TrialCoordinator.Phase` key: `IDLE`, `VERB_SELECTION`, `PAIR_DRAFT`, `EXPERIMENT_BRIEF`, `LABORATORY_ENTRY`, `EXPERIMENT`, `RECALL`, `RESULT_ANNOUNCEMENT`, `COLLAPSE`, `COMPLETE`. |
 | `wait_text "<text>" [s]` | Wait until any visible Label/Button/LineEdit/TextEdit contains the text (default 10 s). |
 | `expect_text "<text>"` / `expect_absent "<text>"` | Assert visible text now. |

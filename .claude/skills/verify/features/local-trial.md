@@ -1,15 +1,16 @@
 # Local Trial
 
-`LOCAL TRIAL` runs the configured roster on one computer. The player claims a unique Verb, sees the Pair Draft result and the Experiment Brief, enters the Laboratory with an independent Release and steerable Drop, then plays the timed Experiment with the HUD. Recall, the Result Announcement and two more Rounds follow, ending with a Trial Winner or the Collapse.
+`LOCAL TRIAL` runs the configured roster on one computer. The player claims a unique Verb, sees the Pair Draft result and the Experiment Brief, enters the Laboratory with an independent Release and steerable Drop, then plays the timed Experiment with the HUD. Recall, the Result Announcement, the Researcher's Thematic Moment and two more Rounds follow, ending with a Trial Winner or the Collapse.
 
 ## Sub-features
 
 - `lt-verb` claims one unique Verb within the 30-second selection window.
 - `lt-draft` forms Pairs, or a Self-Chain for the odd Subject.
-- `lt-brief` shows the Protocol name, Verb Chains, Objective, conditions and hazards.
+- `lt-brief` shows the Protocol name, Verb Chains, Objective, conditions, hazards, `YOUR VERB — <VERB>` guidance and a `RESEARCHER  ›` remark.
 - `lt-entry` releases the Subject with Space and steers the Drop with WASD; automatic Release follows at 3.0 s.
-- `lt-hud` shows Round/phase, Stability, Verb Expression cooldown, Round Score, Objective and time remaining.
-- `lt-result` shows the Result Announcement and `CONTINUE` (no journey yet).
+- `lt-hud` shows Round/phase, the `SUBJECT <id> • <VERB> • …` identity row, Stability, Verb Expression cooldown, Round Score, Objective and time remaining.
+- `lt-result` shows the Result Announcement and `CONTINUE`.
+- `lt-thematic` shows `FROM THE RESEARCHER'S BOOTH` with the Protocol's Researcher lines and `CONTINUE`, which opens the next Pair Draft.
 - `lt-complete` shows `TRIAL COMPLETE` and `MAIN MENU` after Round Three (no journey yet).
 
 ## How to get to it (user POV)
@@ -32,12 +33,12 @@ Preconditions:
 - **Release.** Press Space. Run `key Space` then `expect "laboratory_transit._released.get(local_player.get_multiplayer_authority(), false) and laboratory_transit._elapsed < 3.0"`. The Release came from the key, not the automatic fallback.
 - **Steer.** Hold W. Run `hold W 1.0` then `shot 04-drop`.
 - **HUD.** Run `wait_screen hud 60` then `wait_text "STABILITY" 5`. The HUD reads `ROUND 1 • EXPERIMENT`, `STABILITY 100 / 100`, `VERB EXPRESSION READY`, `ROUND SCORE 0` and `TIME REMAINING 02:59`.
+- **Full Round.** `journeys/local-trial-round.steps` waits out the 180 s Experiment, continues through the Result Announcement and the Thematic Moment (`wait_screen thematic_moment`), and reaches the Round Two Brief. Run it with `--timeout 420`.
 - **Proof.** `journeys/local-trial-entry.steps` captures `01-verb-selection`, `03-experiment-brief`, `04-laboratory-entry`, `04-release.json`, `04-drop` and `05-experiment-hud`.
 
 ## Gotchas
 
 - A one-Subject roster never shows the `pair_draft` screen. `wait_phase PAIR_DRAFT` times out; wait for `experiment_brief` instead.
 - During the Experiment the game captures the mouse. On the user's desktop this locks their pointer while the window has focus. Journeys end with `key Escape`, the player's own release.
-- The `LABORATORY ENTRY` banner stays on its 4-second timer and shows through behind the HUD for its remaining time.
 - `presentation_snapshot().hud_text` includes the hidden `◆ CRITICAL STABILITY ◆` label text. Use `critical_cue_visible` for the cue's state.
 - Each Experiment lasts its Protocol's `duration_seconds` (180 s by default), so a full three-Round journey takes more than 10 minutes. Give `run` a matching `--timeout`.

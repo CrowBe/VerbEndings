@@ -54,7 +54,8 @@ Running the project opens the main menu. `resources/local_playtest.tres`
 configures the local roster, seed, and developer quick start. The menu offers a
 player-facing local Trial plus manual host and join flows. The local flow presents timed unique
 Verb claims for the configured roster, each Pair Draft, authored Experiment
-Briefs, the in-Experiment HUD, Result Announcements, and the final winner.
+Briefs, the in-Experiment HUD, Result Announcements, Thematic Moments, and the
+final winner.
 Host and join use the entered address and port; the host starts after every
 connected Subject has claimed a Verb.
 
@@ -89,10 +90,12 @@ godot4.3 --headless --path . tests/TestTrialPresentation.tscn
 
 It verifies the main menu and local/host/join entry points, timed unique Verb
 claims, authoritative Pair Draft choices and odd-roster Self-Chains,
-classification-free Experiment Briefs, viewport-contained lifecycle screens,
-the Stability/Verb Expression/Objective/Round Score HUD, non-colour Critical
-Stability cues, individual Result Announcement rankings, and the build/seed
-diagnostics view.
+classification-free Experiment Briefs with the Researcher's remark and the
+local Verb answer, viewport-contained lifecycle screens, the Stability/Verb
+Expression/Objective/Round Score HUD with Verb and Partner identity,
+non-colour Critical Stability and Destabilisation cues, the Collapse HUD,
+individual Result Announcement rankings, host and client Thematic Moments, and
+the build/seed diagnostics view.
 
 Run the bounded session-summary suite with:
 
@@ -168,7 +171,9 @@ godot4.3 --headless --path . tests/TestTrialLifecycle.tscn
 
 It verifies deterministic three-Protocol sequencing, one Verb Selection,
 three Pair Drafts, authored Experiment completion, Recall and result signals,
-distinct Round Scores, cumulative Trial Scores, same-process replay, odd-roster
+a Thematic Moment after every Result Announcement, an interactive Thematic
+Moment that waits for acknowledgement before the next Pair Draft, distinct
+Round Scores, cumulative Trial Scores, same-process replay, odd-roster
 Self-Chains, sole First Place, and tied First Place handoff to the Collapse.
 
 Run the Laboratory Entry, Drop, and Recall suite with:
@@ -236,8 +241,9 @@ godot4.3 --headless --path . tests/TestAdaptiveContainment.tscn
 It verifies named physical entries through the specimen column, perimeter
 pens, vents and wall cavities; concealed-to-threshold Residual staging; the
 absence of a positional fallback; Subject-operated bait, emergency shutter
-and defensive power effects; and the retained configurable cadence and
-strength curve.
+and defensive power effects; the retained configurable cadence and
+strength curve; and the per-Subject ceiling on active Residuals, including
+capacity freed by Destabilising a Residual.
 
 Run the Experiment Protocol suite with:
 

@@ -10,8 +10,12 @@ const SCREEN_PAIR_DRAFT := &"pair_draft"
 const SCREEN_EXPERIMENT_BRIEF := &"experiment_brief"
 const SCREEN_HUD := &"hud"
 const SCREEN_RESULT := &"result_announcement"
+const SCREEN_THEMATIC_MOMENT := &"thematic_moment"
 const SCREEN_COMPLETE := &"trial_complete"
 const VERB_SELECTION_SECONDS: float = 30.0
+const RESEARCHER_LINES: ResearcherScript = preload("res://resources/narrative/researcher.tres")
+const RESEARCHER_CAPTION_SECONDS: float = 7.0
+const COLOUR_RESEARCHER := Color("f4c95d")
 
 var current_screen: StringName = SCREEN_MAIN_MENU
 var game: Node = null
@@ -19,10 +23,12 @@ var game: Node = null
 var backdrop: ColorRect
 var panel: PanelContainer
 var content: VBoxContainer
+var content_scroll: ScrollContainer
 var banner_panel: PanelContainer
 var banner_label: Label
 var hud_panel: PanelContainer
 var phase_label: Label
+var identity_label: Label
 var objective_label: Label
 var stability_label: Label
 var cooldown_label: Label
@@ -36,7 +42,10 @@ var diagnostics_status: Label
 var address_edit: LineEdit
 var port_spin: SpinBox
 var selection_timer_label: Label
+var researcher_caption: PanelContainer
+var researcher_caption_label: Label
 var _banner_timer: float = 0.0
+var _caption_timer: float = 0.0
 var _selection_deadline_msec: int = -1
 
 
@@ -53,6 +62,10 @@ func _process(delta: float) -> void:
 		_banner_timer -= delta
 		if _banner_timer <= 0.0:
 			banner_panel.hide()
+	if _caption_timer > 0.0:
+		_caption_timer -= delta
+		if _caption_timer <= 0.0:
+			researcher_caption.hide()
 	if current_screen == SCREEN_HUD:
 		_refresh_hud()
 	elif current_screen == SCREEN_VERB_SELECTION and not LobbyManager.verb_selection_complete():
@@ -77,25 +90,34 @@ func _build_shell() -> void:
 
 	panel = PanelContainer.new()
 	panel.name = "LifecyclePanel"
-	panel.custom_minimum_size = Vector2(650.0, 420.0)
+	panel.custom_minimum_size = Vector2(720.0, 600.0)
 	panel.set_anchors_preset(Control.PRESET_CENTER)
-	panel.offset_left = -325.0
-	panel.offset_top = -210.0
-	panel.offset_right = 325.0
-	panel.offset_bottom = 210.0
+	panel.offset_left = -360.0
+	panel.offset_top = -300.0
+	panel.offset_right = 360.0
+	panel.offset_bottom = 300.0
 	panel.add_theme_stylebox_override("panel", _panel_style(
 			Color(0.055, 0.085, 0.13, 0.98), Color(0.22, 0.72, 0.92), 3))
 	add_child(panel)
+	# Long rosters and Briefs scroll inside the fixed panel, so every lifecycle
+	# screen stays within the viewport.
+	content_scroll = ScrollContainer.new()
+	content_scroll.name = "ContentScroll"
+	content_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	panel.add_child(content_scroll)
 	content = VBoxContainer.new()
 	content.name = "Content"
+	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	content.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	content.add_theme_constant_override("separation", 14)
-	panel.add_child(content)
+	content_scroll.add_child(content)
 
 	banner_panel = PanelContainer.new()
 	banner_panel.name = "RoundBanner"
 	banner_panel.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	banner_panel.offset_left = -310.0
-	banner_panel.offset_top = 28.0
+	# Below the in-Experiment HUD so a Collapse banner never covers it.
+	banner_panel.offset_top = 168.0
 	banner_panel.offset_right = 310.0
 	banner_panel.custom_minimum_size = Vector2(620.0, 0.0)
 	banner_panel.add_theme_stylebox_override("panel", _panel_style(
@@ -109,6 +131,20 @@ func _build_shell() -> void:
 	banner_label.add_theme_color_override("font_color", Color(0.84, 0.96, 1.0))
 	banner_panel.add_child(banner_label)
 	banner_panel.hide()
+
+	researcher_caption = PanelContainer.new()
+	researcher_caption.name = "ResearcherCaption"
+	researcher_caption.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	researcher_caption.offset_left = -360.0
+	researcher_caption.offset_right = 360.0
+	researcher_caption.offset_top = -150.0
+	researcher_caption.offset_bottom = -64.0
+	researcher_caption.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	researcher_caption.add_theme_stylebox_override("panel", _researcher_style())
+	add_child(researcher_caption)
+	researcher_caption_label = _researcher_label("")
+	researcher_caption.add_child(researcher_caption_label)
+	researcher_caption.hide()
 
 	hud_panel = PanelContainer.new()
 	hud_panel.name = "ExperimentHUD"
@@ -132,6 +168,9 @@ func _build_shell() -> void:
 	score_label = _hud_label("Round Score", 20)
 	for label: Label in [phase_label, stability_label, cooldown_label, score_label]:
 		top_row.add_child(label)
+	identity_label = _hud_label("Subject", 17)
+	identity_label.add_theme_color_override("font_color", Color(0.62, 0.86, 0.96))
+	hud.add_child(identity_label)
 	critical_label = _hud_label("◆ CRITICAL STABILITY ◆", 18)
 	critical_label.add_theme_color_override("font_color", Color(1.0, 0.9, 0.5))
 	critical_label.add_theme_color_override("font_outline_color", Color(0.4, 0.02, 0.02))
@@ -306,6 +345,7 @@ func _show_verb_selection() -> void:
 		return
 	_add_heading("VERB SELECTION",
 			"Subject %d — claim one unique Verb" % subject_id)
+	_add_researcher_remark(RESEARCHER_LINES.verb_selection)
 	_add_body("Every Subject keeps this Verb for the complete three-Round Trial.")
 	selection_timer_label = _add_body("")
 	_refresh_selection_timer()
@@ -364,6 +404,8 @@ func _show_pair_draft() -> void:
 	var chooser_id: int = LobbyManager.current_chooser_id
 	_add_heading("PAIR DRAFT — ROUND %d" % (RoundManager.current_round_index + 1),
 			_draft_order_explanation())
+	_add_researcher_remark(RESEARCHER_LINES.pair_draft_remark(
+			RoundManager.current_round_index + 1))
 	if chooser_id == -1:
 		_add_body("The Semantic Engine is assigning the Dispensing Line.")
 		return
@@ -421,6 +463,10 @@ func _show_experiment_brief(protocol: ExperimentProtocol) -> void:
 	_add_body("CONDITIONS\n%s" % protocol.completion_condition)
 	if not protocol.hazards.is_empty():
 		_add_body("HAZARDS\n• %s" % "\n• ".join(protocol.hazards))
+	var guidance := _local_verb_guidance(protocol)
+	if not guidance.is_empty():
+		_add_body(guidance)
+	_add_researcher_remark(RESEARCHER_LINES.brief_remark(protocol))
 	if NetworkSession.can_simulate():
 		_add_button("ENTER LABORATORY", func() -> void:
 			TrialCoordinator.complete_experiment_brief())
@@ -447,12 +493,32 @@ func _show_result(round_index: int, ranking: Array) -> void:
 		_add_body("Waiting for the host to continue.")
 
 
+## The Researcher's off-the-record beat after a Result Announcement. Each
+## Protocol authors its own lines; the Adaptive Containment beat is where the
+## Researcher accidentally confirms what the Creatures really are.
+func _show_thematic_moment(protocol: ExperimentProtocol) -> void:
+	current_screen = SCREEN_THEMATIC_MOMENT
+	_show_lifecycle_panel()
+	_clear_content()
+	_add_heading("FROM THE RESEARCHER'S BOOTH",
+			"Assignment Deck • after Round %d" % RoundManager.current_round_index)
+	for line: String in RESEARCHER_LINES.thematic_lines(protocol):
+		_add_researcher_remark(line)
+	if NetworkSession.can_simulate():
+		_add_button("CONTINUE", func() -> void:
+			TrialCoordinator.complete_thematic_moment())
+	else:
+		_add_body("Waiting for the host to continue.")
+
+
 func _show_complete(winner_id: int) -> void:
 	current_screen = SCREEN_COMPLETE
 	_show_lifecycle_panel()
 	_clear_content()
 	_add_heading("TRIAL COMPLETE", "SUBJECT %d IS THE TRIAL WINNER" % winner_id)
 	_add_body(_ranking_text(ScoreManager.get_trial_ranking()))
+	_add_researcher_remark(RESEARCHER_LINES.winner_remark(winner_id,
+			CollapseManager.stage != CollapseManager.Stage.INACTIVE))
 	_add_button("MAIN MENU", func() -> void:
 		game.return_to_main_menu()
 		_show_main_menu())
@@ -473,6 +539,8 @@ func _on_phase_changed(phase: TrialCoordinator.Phase, _round_index: int,
 		TrialCoordinator.Phase.EXPERIMENT:
 			current_screen = SCREEN_HUD
 			_hide_lifecycle_panel()
+			banner_panel.hide()
+			_banner_timer = 0.0
 			hud_panel.show()
 		TrialCoordinator.Phase.RECALL:
 			_hide_lifecycle_panel()
@@ -480,11 +548,14 @@ func _on_phase_changed(phase: TrialCoordinator.Phase, _round_index: int,
 		TrialCoordinator.Phase.RESULT_ANNOUNCEMENT:
 			_show_result(RoundManager.current_round_index,
 					ScoreManager.get_trial_ranking())
+		TrialCoordinator.Phase.THEMATIC_MOMENT:
+			_show_thematic_moment(protocol)
 		TrialCoordinator.Phase.COLLAPSE:
 			current_screen = SCREEN_HUD
 			_hide_lifecycle_panel()
 			hud_panel.show()
 			_on_banner_requested("SURVIVE\nALL SURVIVING SUBJECTS ARE IN OVERDRIVE")
+			show_researcher_caption(RESEARCHER_LINES.collapse)
 		TrialCoordinator.Phase.COMPLETE:
 			_show_complete(TrialCoordinator.get_winner_id())
 
@@ -549,21 +620,29 @@ func _on_session_closed() -> void:
 
 func _refresh_hud() -> void:
 	var subject: Node = game.local_player
-	var protocol: ExperimentProtocol = RoundManager.current_protocol
-	phase_label.text = "ROUND %d • %s" % [RoundManager.current_round_index,
-			TrialCoordinator.phase_name().to_upper()]
-	var objective: String = protocol.objective \
-			if protocol != null else "Survive the Collapse."
-	var remaining_seconds := ceili(TrialCoordinator.experiment_seconds_remaining)
-	objective_label.text = "OBJECTIVE: %s   •   TIME REMAINING %02d:%02d" % [
-			objective, floori(remaining_seconds / 60.0), remaining_seconds % 60]
+	var in_collapse: bool = TrialCoordinator.current_phase == TrialCoordinator.Phase.COLLAPSE
+	if in_collapse:
+		phase_label.text = "THE COLLAPSE • %s" % _collapse_stage_text()
+		objective_label.text = ("OBJECTIVE: SURVIVE. The last stable Subject "
+				+ "becomes the Trial Winner.   •   %d SUBJECTS REMAIN"
+				% CollapseManager.surviving_players.size())
+	else:
+		var protocol: ExperimentProtocol = RoundManager.current_protocol
+		phase_label.text = "ROUND %d • %s" % [RoundManager.current_round_index,
+				TrialCoordinator.phase_name().to_upper()]
+		var remaining_seconds := ceili(TrialCoordinator.experiment_seconds_remaining)
+		objective_label.text = "OBJECTIVE: %s   •   TIME REMAINING %02d:%02d" % [
+				protocol.objective if protocol != null else "Hold your form.",
+				floori(remaining_seconds / 60.0), remaining_seconds % 60]
 	if subject == null:
 		stability_label.text = "STABILITY —"
 		cooldown_label.text = "VERB EXPRESSION —"
 		score_label.text = "ROUND SCORE —"
+		identity_label.text = ""
 		critical_label.hide()
 		return
 	var player_id: int = subject.get_multiplayer_authority()
+	identity_label.text = _identity_text(player_id, in_collapse)
 	stability_label.text = "STABILITY %d / %d" % [roundi(subject.stability),
 			roundi(subject.BASELINE_STABILITY)]
 	var remaining: float = subject.get_verb_cooldown_remaining()
@@ -571,10 +650,47 @@ func _refresh_hud() -> void:
 			"READY" if remaining <= 0.0 else "%.1fs" % remaining)
 	score_label.text = "ROUND SCORE %d" % ScoreManager.get_round_score(
 			RoundManager.current_round_index, player_id)
+	if subject.is_destabilised:
+		critical_label.text = "◆ ELIMINATED — OBSERVING THE COLLAPSE ◆" \
+				if in_collapse else "◆ DESTABILISED — AWAITING RECALL ◆"
+		critical_label.modulate.a = 1.0
+		critical_label.show()
+		return
+	critical_label.text = "◆ CRITICAL STABILITY ◆"
 	critical_label.visible = subject.stability >= 1.0 \
 			and subject.stability <= subject.CRITICAL_STABILITY_MAX
 	if critical_label.visible:
 		critical_label.modulate.a = 0.7 + 0.3 * sin(Time.get_ticks_msec() / 120.0)
+
+
+func _identity_text(player_id: int, in_collapse: bool) -> String:
+	var verb_text: String = Enums.verb_name(VerbChainManager.active_players.get(
+			player_id, Enums.VerbType.NONE)).to_upper()
+	if in_collapse:
+		return "SUBJECT %d • %s • OVERDRIVE" % [player_id, verb_text]
+	var partner_id: int = VerbChainManager.get_partner_id(player_id)
+	if partner_id == player_id:
+		return "SUBJECT %d • %s • SELF-CHAIN • OVERDRIVE" % [player_id, verb_text]
+	if partner_id == -1:
+		return "SUBJECT %d • %s • NO ACTIVE CHAIN" % [player_id, verb_text]
+	return "SUBJECT %d • %s • PARTNER SUBJECT %d — %s" % [player_id, verb_text,
+			partner_id, Enums.verb_name(VerbChainManager.active_players.get(
+					partner_id, Enums.VerbType.NONE)).to_upper()]
+
+
+func _collapse_stage_text() -> String:
+	match CollapseManager.stage:
+		CollapseManager.Stage.PROTECTED_ORIENTATION:
+			return "ORIENTATION WINDOW"
+		CollapseManager.Stage.PERIMETER_ROUTES_OPEN:
+			return "SERVICE ROUTES OPEN"
+		CollapseManager.Stage.CORE_SHORTCUTS_OPEN:
+			return "CORE SHORTCUTS OPEN"
+		CollapseManager.Stage.FAILURE_TELEGRAPH:
+			return "LABORATORY FAILURE IMMINENT"
+		CollapseManager.Stage.FAILURE_ACTIVE:
+			return "LABORATORY FAILURE ACTIVE"
+	return "SURVIVE"
 
 
 func presentation_snapshot() -> Dictionary:
@@ -585,6 +701,8 @@ func presentation_snapshot() -> Dictionary:
 		"hud_text": _control_text(hud_panel),
 		"critical_cue_visible": critical_label.is_visible_in_tree(),
 		"critical_cue_text": critical_label.text,
+		"researcher_caption_text": researcher_caption_label.text \
+				if researcher_caption.visible else "",
 		"diagnostics_strip_text": diagnostics_strip.text,
 		"diagnostics_visible": diagnostics_panel.visible,
 		"diagnostics_text": diagnostics_text.text,
@@ -692,7 +810,9 @@ func _show_lifecycle_panel() -> void:
 	panel.show()
 	hud_panel.hide()
 	banner_panel.hide()
+	researcher_caption.hide()
 	_banner_timer = 0.0
+	_caption_timer = 0.0
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 
@@ -708,6 +828,7 @@ func _clear_content() -> void:
 	for child: Node in content.get_children():
 		content.remove_child(child)
 		child.queue_free()
+	content_scroll.scroll_vertical = 0
 
 
 func _add_heading(title: String, subtitle: String) -> void:
@@ -744,6 +865,68 @@ func _add_button(text: String, callback: Callable) -> Button:
 	button.pressed.connect(callback)
 	content.add_child(button)
 	return button
+
+
+## A Researcher line inside the lifecycle panel. The Engine speaks in the
+## panel's formal headings; the Researcher speaks in these warm asides.
+func _add_researcher_remark(text: String) -> void:
+	if text.is_empty():
+		return
+	var remark := PanelContainer.new()
+	remark.name = "ResearcherRemark"
+	remark.add_theme_stylebox_override("panel", _researcher_style())
+	remark.add_child(_researcher_label(text))
+	content.add_child(remark)
+
+
+## Shows a Researcher line over live play without opening the lifecycle panel.
+func show_researcher_caption(text: String) -> void:
+	if text.is_empty():
+		return
+	researcher_caption_label.text = _researcher_text(text)
+	researcher_caption.show()
+	_caption_timer = RESEARCHER_CAPTION_SECONDS
+
+
+func _researcher_label(text: String) -> Label:
+	var label := Label.new()
+	label.text = _researcher_text(text)
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.add_theme_font_size_override("font_size", 16)
+	label.add_theme_color_override("font_color", Color(0.98, 0.93, 0.80))
+	return label
+
+
+func _researcher_text(text: String) -> String:
+	return "RESEARCHER  ›  %s" % text if not text.is_empty() else ""
+
+
+func _researcher_style() -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.13, 0.11, 0.06, 0.94)
+	style.border_color = COLOUR_RESEARCHER
+	style.border_width_left = 5
+	style.set_corner_radius_all(6)
+	style.content_margin_left = 16.0
+	style.content_margin_right = 14.0
+	style.content_margin_top = 10.0
+	style.content_margin_bottom = 10.0
+	return style
+
+
+## The local Subject's authored answer to this Protocol, if the Protocol
+## authors one for its Verb. Network clients see their own Subject's answer.
+func _local_verb_guidance(protocol: ExperimentProtocol) -> String:
+	var subject: Node = game.local_player if game != null else null
+	if subject == null or protocol.verb_answers.is_empty():
+		return ""
+	var verb: Enums.VerbType = VerbChainManager.active_players.get(
+			subject.get_multiplayer_authority(), Enums.VerbType.NONE)
+	var answer: String = str(protocol.verb_answers.get(
+			Enums.verb_name(verb).capitalize(), ""))
+	if answer.is_empty():
+		return ""
+	return "YOUR VERB — %s\n%s" % [Enums.verb_name(verb).to_upper(), answer]
 
 
 func _hud_label(text: String, font_size: int) -> Label:

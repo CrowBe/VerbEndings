@@ -33,6 +33,15 @@ const VERB_ASSISTS: Dictionary = {
 	Enums.VerbType.REWIND: {"power": 1.3, "assist": "undo a bad shove"},
 }
 
+## Moving masses own the saturated safety colour so cause and transfer read
+## at a glance; fixed frames stay equipment grey. Shared across every unit.
+const MOVING_MASS_MATERIAL: StandardMaterial3D = preload(
+		"res://resources/materials/apparatus_moving_mass.tres")
+const FIXED_FRAME_MATERIAL: StandardMaterial3D = preload(
+		"res://resources/materials/apparatus_fixed_frame.tres")
+const SPHERE_RADIAL_SEGMENTS: int = 32
+const SPHERE_RINGS: int = 16
+
 @export var unit_name: String = "Puzzle Unit"
 
 ## NETWORK: replication boundary — sync both to all peers.
@@ -93,6 +102,7 @@ func _make_box_rigid(size: Vector3, mass: float, local_pos: Vector3) -> RigidBod
 	var mesh := MeshInstance3D.new()
 	var box_mesh := BoxMesh.new()
 	box_mesh.size = size
+	box_mesh.material = MOVING_MASS_MATERIAL
 	mesh.mesh = box_mesh
 	body.add_child(mesh)
 	body.position = local_pos
@@ -112,6 +122,9 @@ func _make_sphere_rigid(radius: float, mass: float, local_pos: Vector3) -> Rigid
 	var sphere_mesh := SphereMesh.new()
 	sphere_mesh.radius = radius
 	sphere_mesh.height = radius * 2.0
+	sphere_mesh.radial_segments = SPHERE_RADIAL_SEGMENTS
+	sphere_mesh.rings = SPHERE_RINGS
+	sphere_mesh.material = MOVING_MASS_MATERIAL
 	mesh.mesh = sphere_mesh
 	body.add_child(mesh)
 	body.position = local_pos
@@ -129,6 +142,7 @@ func _make_static_box(size: Vector3, local_pos: Vector3) -> StaticBody3D:
 	var mesh := MeshInstance3D.new()
 	var box_mesh := BoxMesh.new()
 	box_mesh.size = size
+	box_mesh.material = FIXED_FRAME_MATERIAL
 	mesh.mesh = box_mesh
 	body.add_child(mesh)
 	body.position = local_pos

@@ -6,7 +6,8 @@ extends ExperimentController
 ## pens, vents, or wall cavities. Bait machinery diverts active Residuals,
 ## emergency shutters remove linked entries from selection, and the defensive
 ## power node temporarily slows the active encounter. Spawn cadence and
-## per-Residual strength continue to grow over the round.
+## per-Residual strength continue to grow over the round, while a per-Subject
+## ceiling on active Residuals keeps containment achievable.
 ##
 ## Scoring combines DESTABILISATIONS and SURVIVAL TIME: swarm_kill bonuses
 ## per Residual Destabilised (the bonus key is serialised Protocol data),
@@ -44,6 +45,10 @@ var destabilisation_counts: Dictionary = {}
 ## player_id -> survival ticks earned this round.
 ## NETWORK: replication boundary — sync to all peers.
 var survival_ticks: Dictionary = {}
+## Ceiling on active Residuals per stable Subject. A wave stages only into
+## the remaining capacity, so pressure rises through strength and cadence
+## rather than an unbounded crowd. Balance value, not a domain rule.
+@export_range(1, 12, 1) var max_active_residuals_per_subject: int = 4
 ## Stable input for deterministic Residual grammar. Multiplayer hosts provide
 ## the authoritative Trial seed here.
 @export var grammar_seed: int = 0
@@ -107,15 +112,18 @@ func get_performance(player_id: int) -> float:
 			+ survival_ticks.get(player_id, 0) * SURVIVAL_WEIGHT
 
 
-## One Residual per stable Subject, each crossing an available facility opening.
+## One Residual per stable Subject, each crossing an available facility
+## opening, up to the active-Residual ceiling for the stable roster.
 func spawn_wave() -> void:
 	refresh_subjects()
 	var available_openings: Array[Dictionary] = _available_entry_openings()
 	if available_openings.is_empty():
 		return
-	for body: Node in SubjectRoster.bodies():
-		if body.is_destabilised:
-			continue
+	var stable_bodies: Array[Node] = SubjectRoster.bodies().filter(
+			func(body: Node) -> bool: return not body.is_destabilised)
+	var capacity: int = stable_bodies.size() * max_active_residuals_per_subject \
+			- active_residual_count()
+	for _body: Node in stable_bodies.slice(0, maxi(capacity, 0)):
 		var opening: Dictionary = available_openings[
 				_residual_sequence % available_openings.size()]
 		var residual: Residual = RESIDUAL_SCENE.instantiate()
@@ -137,6 +145,14 @@ func spawn_wave() -> void:
 		if power_node != null:
 			residual.apply_slow(
 					POWER_NODE_SLOW_FACTOR, power_node.active_time_remaining)
+
+
+func active_residual_count() -> int:
+	var count: int = 0
+	for child: Node in get_children():
+		if child is Residual and not child.is_queued_for_deletion():
+			count += 1
+	return count
 
 
 func available_entry_ids() -> Array[StringName]:

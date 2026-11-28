@@ -87,6 +87,3 @@ shape = SubResource("shelter_shape")
 [node name="Mesh" type="MeshInstance3D" parent="SheltersAndBarricades/EastShelter"]
 mesh = SubResource("shelter_mesh")
 
-[node name="Sun" type="DirectionalLight3D" parent="."]
-rotation_degrees = Vector3(-55, -35, 0)
-shadow_enabled = true

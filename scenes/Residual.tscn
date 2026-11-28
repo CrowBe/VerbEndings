@@ -10,14 +10,20 @@ height = 0.9
 [sub_resource type="CapsuleMesh" id="CapsuleMesh_residual"]
 radius = 0.35
 height = 0.9
+radial_segments = 24
+rings = 4
 
 [sub_resource type="SphereMesh" id="SphereMesh_verb"]
 radius = 0.42
 height = 0.84
+radial_segments = 24
+rings = 12
 
 [sub_resource type="TorusMesh" id="TorusMesh_adverb"]
 inner_radius = 0.43
 outer_radius = 0.49
+rings = 32
+ring_segments = 8
 
 [node name="Residual" type="CharacterBody3D" groups=["residuals"]]
 script = ExtResource("1_residual")

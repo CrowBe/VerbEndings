@@ -154,7 +154,9 @@ func apply_replicated_experiment_clock(seconds_remaining: float) -> void:
 
 
 func _begin_pair_draft() -> void:
-	if current_phase != Phase.VERB_SELECTION and current_phase != Phase.RESULT_ANNOUNCEMENT:
+	if current_phase not in [
+		Phase.VERB_SELECTION, Phase.RESULT_ANNOUNCEMENT, Phase.THEMATIC_MOMENT,
+	]:
 		return
 	_set_phase(Phase.PAIR_DRAFT)
 	if not automatic_drafts \
@@ -268,9 +270,19 @@ func complete_result_announcement() -> bool:
 func _complete_result_presentation() -> void:
 	if RoundManager.current_protocol.includes_thematic_moment:
 		_set_phase(Phase.THEMATIC_MOMENT)
-		call_deferred("_finish_round_lifecycle")
+		if automatic_drafts:
+			call_deferred("_finish_round_lifecycle")
 		return
 	_finish_round_lifecycle()
+
+
+## Player-facing presentation completion seam. Interactive Trials keep the
+## Thematic Moment visible until the local presentation acknowledges it.
+func complete_thematic_moment() -> bool:
+	if not NetworkSession.can_simulate() or current_phase != Phase.THEMATIC_MOMENT:
+		return false
+	_finish_round_lifecycle()
+	return true
 
 
 func _finish_round_lifecycle() -> void:

@@ -61,6 +61,8 @@ func _run() -> void:
 			and _phases.count(TrialCoordinator.Phase.RECALL) == 3 \
 			and _phases.count(TrialCoordinator.Phase.RESULT_ANNOUNCEMENT) == 3,
 			"every Experiment has one Recall and Result Announcement")
+	_expect(_phases.count(TrialCoordinator.Phase.THEMATIC_MOMENT) == 3,
+			"every authored Protocol follows its Result Announcement with a Thematic Moment")
 	for controller: FakeRound in _controllers:
 		_expect(controller.end_call_count == 1,
 				"every Round controller emits exactly one result")
@@ -94,6 +96,8 @@ func _run() -> void:
 	await _wait_for_phase(TrialCoordinator.Phase.COMPLETE)
 	_expect(_winner_id == 1, "the last Collapse Subject becomes Trial Winner")
 
+	await _test_interactive_thematic_moment_waits()
+
 	TrialCoordinator.reset()
 	LobbyManager.reset()
 	VerbChainManager.reset()
@@ -105,6 +109,27 @@ func _run() -> void:
 		for failure: String in _failures:
 			push_error(failure)
 		get_tree().quit(1)
+
+
+func _test_interactive_thematic_moment_waits() -> void:
+	_prepare_roster(3)
+	RoundManager.secretly_queue_rounds(13579)
+	RoundManager.advance_to_next_round()
+	TrialCoordinator.current_phase = TrialCoordinator.Phase.RESULT_ANNOUNCEMENT
+	_expect(TrialCoordinator.complete_result_announcement(),
+			"an interactive Result Announcement can be acknowledged")
+	_expect(TrialCoordinator.current_phase == TrialCoordinator.Phase.THEMATIC_MOMENT,
+			"an acknowledged Result Announcement opens the Thematic Moment")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_expect(TrialCoordinator.current_phase == TrialCoordinator.Phase.THEMATIC_MOMENT,
+			"an interactive Thematic Moment waits for its acknowledgement")
+	_expect(TrialCoordinator.complete_thematic_moment(),
+			"the presentation can acknowledge the Thematic Moment")
+	await get_tree().process_frame
+	_expect(TrialCoordinator.current_phase == TrialCoordinator.Phase.PAIR_DRAFT,
+			"the acknowledged Thematic Moment leads to the next Pair Draft")
+	RoundManager.reset()
 
 
 func _prepare_roster(subject_count: int) -> void:
