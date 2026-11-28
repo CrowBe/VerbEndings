@@ -25,8 +25,8 @@ display_args() {
   else return 1; fi
 }
 
-untracked_imports() {
-  git -C "$REPO" ls-files --others --exclude-standard -- '*.import' | sort
+untracked_art_imports() {
+  git -C "$REPO" ls-files --others --exclude-standard -- ':(glob)docs/art/**/*.import' | sort
 }
 
 cmd_doctor() {
@@ -53,11 +53,14 @@ cmd_doctor() {
 }
 
 cmd_prepare() {
-  local before log
-  before=$(untracked_imports)
+  local before log status=0
+  before=$(untracked_art_imports)
   log=$(mktemp)
-  "$GODOT" --headless --editor --path "$REPO" --quit >"$log" 2>&1 || true
-  comm -13 <(echo "$before") <(untracked_imports) | (cd "$REPO" && xargs -r -d '\n' rm -f --)
+  "$GODOT" --headless --editor --path "$REPO" --quit >"$log" 2>&1 || status=$?
+  comm -13 <(echo "$before") <(untracked_art_imports) | (cd "$REPO" && xargs -r -d '\n' rm -f --)
+  if [[ $status -ne 0 ]]; then
+    die "Godot import exited with status $status (full log: $log)"
+  fi
   if grep -Eiq "$ERROR_PATTERN" "$log"; then
     grep -Ei "$ERROR_PATTERN" "$log" | head -20 >&2
     die "import reported errors (full log: $log)"

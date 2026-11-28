@@ -1,0 +1,49 @@
+# Single-Subject Trial through all three Experiments. Allow 720 s at normal speed.
+wait_screen main_menu 15
+click "LOCAL TRIAL"
+wait_text "Hit nearby targets" 10
+click "BURN"
+wait_screen experiment_brief 15
+expect_text "ROUND 1"
+click "ENTER LABORATORY"
+wait_phase LABORATORY_ENTRY 10
+key Space
+hold W 0.7
+wait_screen hud 30
+mouse right
+wait_screen result_announcement 230
+expect_text "RESULT ANNOUNCEMENT — ROUND 1"
+click "CONTINUE"
+wait_screen thematic_moment 15
+expect_text "FROM THE RESEARCHER'S BOOTH"
+snapshot researcher-round-1
+click "CONTINUE"
+wait_screen experiment_brief 15
+expect_text "ROUND 2"
+shot round-two-brief
+click "ENTER LABORATORY"
+wait_screen result_announcement 230
+expect_text "RESULT ANNOUNCEMENT — ROUND 2"
+click "CONTINUE"
+wait_screen thematic_moment 15
+expect_text "FROM THE RESEARCHER'S BOOTH"
+snapshot researcher-round-2
+click "CONTINUE"
+wait_screen experiment_brief 15
+expect_text "ROUND 3"
+shot round-three-brief
+click "ENTER LABORATORY"
+wait_screen result_announcement 230
+expect_text "RESULT ANNOUNCEMENT — ROUND 3"
+click "CONTINUE"
+wait_screen thematic_moment 15
+expect_text "FROM THE RESEARCHER'S BOOTH"
+snapshot researcher-round-3
+click "CONTINUE"
+wait_screen trial_complete 30
+expect_text "SUBJECT 1 IS THE TRIAL WINNER"
+snapshot winner
+shot winner
+click "MAIN MENU"
+wait_screen main_menu 10
+quit

@@ -156,6 +156,18 @@ func request_verb_expression() -> void:
 		_request_action.rpc_id(1, &"verb_expression")
 
 
+func broadcast_expression(player_id: int, verb: Enums.VerbType, origin: Vector3) -> void:
+	if is_host() and not multiplayer.get_peers().is_empty():
+		_receive_expression.rpc(player_id, verb, origin)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _receive_expression(player_id: int, verb: Enums.VerbType, origin: Vector3) -> void:
+	var subject: Node = SubjectRoster.body_of(player_id)
+	if subject != null:
+		subject.present_expression(verb, origin)
+
+
 func request_release() -> void:
 	if is_host():
 		_resolve_action(multiplayer.get_unique_id(), &"release")

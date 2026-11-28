@@ -4,7 +4,9 @@
 
 Gameplay scenes own root node types, collision, signals, and behaviour. Imported assets provide presentation behind those interfaces. Replacing a primitive or proxy does not require changes to gameplay logic.
 
-The repository contains primitive Godot meshes and procedural tweens alongside an imported production-preparation Material Dispenser prop behind a Godot-owned gameplay boundary. Production assets use this layout:
+The repository contains primitive Godot meshes and procedural tweens alongside an imported production-preparation Material Dispenser prop behind a Godot-owned gameplay boundary. The Adaptive Containment specimen column has an editable Blender source and an opaque runtime proxy with Godot-owned collision. [Specimen column brief](art/adaptive_containment/specimen_delivery_column/BRIEF.md)
+
+Production assets use this layout:
 
 ```text
 assets/
@@ -84,6 +86,8 @@ The adapter translates literal gameplay-code signals into this semantic contract
 Alongside the clip names, the adapter owns three presentation services against the same boundary: toggling the whole visual subtree, resolving the actor's facing heading for gameplay, and applying the per-Verb treatment and the Adverb overlay to named child meshes within the visual subtree. A visual asset satisfies the contract by providing those meshes; gameplay code never applies a treatment itself.
 
 The production `basic_hit` clip may contain one call-method track key at its authored contact frame. The track targets the actor's `AnimationAdapter` relative to the `AnimationPlayer` root and calls `basic_hit_contact()` with no arguments. The adapter emits the gameplay `basic_hit_impact` signal at most once for that accepted presentation attempt. If the clip has no marker, the adapter emits the signal at the end of the clip duration. The proxy fallback emits at the fist's full extension after anticipation. Imported visual or animation descendants never call gameplay code or emit gameplay signals.
+
+The Linux playtest export uses the rigged Subject and its shared AnimationLibrary. The source idle and walk GLBs remain available for animation authoring and are excluded from the playtest package.
 
 ## Import Contract
 

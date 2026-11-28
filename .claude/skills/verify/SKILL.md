@@ -62,8 +62,11 @@ Write a step file: one step per line, `#` comments, and arguments quoted with `"
 | `mouse left\|right` | Click at the window centre: left is a basic Impact, right Expresses the Verb. |
 | `wait <s>` | Sleep in game time. |
 | `shot <name>` | Save `<name>.png` from the game viewport. |
+| `sample_frames <name> <count>` | Save wall-clock frame interval percentiles, mean draw calls, viewport and renderer from consecutive game frames. |
 | `snapshot <name>` | Save `<name>.json`: `presentation_snapshot()`, phase, round, window size and every visible control's type, name, text and rect. |
 | `inspect <name> "<expr>"` | Save the value of a Godot `Expression` to `<name>.json`. |
+| `wait_expr "<expr>" [s]` | Wait for an observed game-state condition. |
+| `check_forward_steering` | Turn the local camera, hold W, and measure the horizontal displacement against the new heading. |
 | `expect "<expr>"` | Assert an `Expression` is `true`. |
 | `copy_user <file>` | Copy `user://<file>` into the evidence. |
 | `quit` | End the run. |
@@ -100,7 +103,7 @@ Proof standards:
 scripts/verify.sh cleanup <run-id>
 ```
 
-This stops only the Godot PID recorded in that run's `godot.pid` (never kill by process name: the user may have the editor or a playtest open), deletes `data/`, and keeps `evidence/`. Delete old evidence directories yourself when they are no longer needed. After `prepare`, `git status --short` must match its state before the run.
+This stops only the Godot PID recorded in that run's `godot.pid` (never kill by process name: the user may have the editor or a playtest open), deletes `data/`, and keeps `evidence/`. Delete old evidence directories yourself when they are no longer needed. New runtime assets retain their Godot import metadata after `prepare`.
 
 ## Helpers
 

@@ -187,6 +187,12 @@ single-tube Self-Chains, the 24-Subject socket ceiling, independent Release,
 steerable physics handoff, all-Subject Landing completion, floor collection
 apertures, reversed-pressure Recall, and return to the Assignment Deck.
 
+The Drop route check drives forward from every authored socket using the owning camera's initial heading. It checks floor contact inside the nearest pad in each Laboratory and repeats the Applied Attrition layout across five apparatus seeds.
+
+```bash
+godot4.3 --headless --fixed-fps 60 --path . tests/TestDropRoutes.tscn
+```
+
 Run the deterministic multiplayer scenario suite with:
 
 ```bash

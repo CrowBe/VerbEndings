@@ -105,6 +105,11 @@ func _execute(w: PackedStringArray) -> bool:
 		"wait_screen":
 			return await _wait_for(func() -> bool: return String(_presentation.current_screen) == w[1],
 					float(w[2]) if w.size() > 2 else 10.0)
+		"wait_expr":
+			return await _wait_for(func() -> bool: return _evaluate(w[1]) == true,
+					float(w[2]) if w.size() > 2 else 10.0)
+		"check_forward_steering":
+			return await _check_forward_steering()
 		"wait_phase":
 			return await _wait_for(func() -> bool: return _phase() == w[1],
 					float(w[2]) if w.size() > 2 else 10.0)
@@ -114,6 +119,11 @@ func _execute(w: PackedStringArray) -> bool:
 			return not _visible_text().contains(w[1])
 		"shot":
 			await _shot(w[1])
+			return true
+		"sample_frames":
+			if w.size() != 3 or not w[2].is_valid_int() or int(w[2]) < 1:
+				return false
+			await _sample_frames(w[1], int(w[2]))
 			return true
 		"snapshot":
 			await _snapshot(w[1])
@@ -201,6 +211,61 @@ func _shot(name: String) -> void:
 	var path := _out_dir.path_join("%s.png" % name)
 	root.get_texture().get_image().save_png(path)
 	_note("shot %s" % path)
+
+
+func _check_forward_steering() -> bool:
+	var actor: Node3D = current_scene.local_player
+	var rig := actor.get_node("CameraRig") as Node3D
+	var initial_heading := -rig.global_basis.z
+	var motion := InputEventMouseMotion.new()
+	motion.relative = Vector2(420.0, 0.0)
+	Input.parse_input_event(motion)
+	await process_frame
+	await process_frame
+	var heading := -rig.global_basis.z
+	var start := actor.global_position
+	await _key("W", true)
+	await create_timer(0.65).timeout
+	var animation: AnimationPlayer = actor.get_node("Visual/AnimationPlayer")
+	var walking := animation.current_animation == &"move"
+	await _key("W", false)
+	# Allow the owning client to receive the host's final position.
+	await create_timer(0.15).timeout
+	var travel := actor.global_position - start
+	travel.y = 0.0
+	var turn_degrees := rad_to_deg(initial_heading.angle_to(heading))
+	var alignment := travel.normalized().dot(heading)
+	_write_json("forward-steering", {
+		"walk_clip_active": walking,
+		"turn_degrees": turn_degrees,
+		"travel_metres": travel.length(),
+		"heading_alignment": alignment,
+	})
+	return walking and turn_degrees > 45.0 and travel.length() > 1.3 and alignment > 0.9
+
+
+func _sample_frames(name: String, count: int) -> void:
+	var intervals := PackedFloat64Array()
+	var draw_calls := 0.0
+	await process_frame
+	var previous := Time.get_ticks_usec()
+	for i in count:
+		await process_frame
+		var now := Time.get_ticks_usec()
+		intervals.append(float(now - previous) / 1000.0)
+		previous = now
+		draw_calls += Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
+	intervals.sort()
+	_write_json(name, {
+		"frames": count,
+		"frame_interval_p50_ms": intervals[ceili(count * 0.5) - 1],
+		"frame_interval_p95_ms": intervals[ceili(count * 0.95) - 1],
+		"frame_interval_p99_ms": intervals[ceili(count * 0.99) - 1],
+		"mean_draw_calls": draw_calls / count,
+		"viewport_size": root.get_texture().get_size(),
+		"configured_renderer": ProjectSettings.get_setting_with_override("rendering/renderer/rendering_method"),
+		"adapter": RenderingServer.get_video_adapter_name(),
+	})
 
 
 func _snapshot(name: String) -> void:

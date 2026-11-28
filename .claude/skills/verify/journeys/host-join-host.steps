@@ -18,6 +18,15 @@ expect_text "+ Subject 1"
 expect "VerbChainManager.get_partner_id(1) > 1"
 snapshot 03-host-experiment-brief
 shot 03-host-experiment-brief
-# Stay up so the client can capture the same Brief before the session closes.
-wait 8.0
+# Allow the client to capture its Brief before the host advances.
+wait 2.0
+click "ENTER LABORATORY"
+wait_screen hud 30
+# Let the client reach the HUD and watch for the accepted Expression.
+wait 2.0
+mouse right
+wait 0.16
+shot host-burn
+# Keep the session open for the steering check and its final snapshot.
+wait 5.0
 quit

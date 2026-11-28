@@ -17,6 +17,18 @@ const RESEARCHER_LINES: ResearcherScript = preload("res://resources/narrative/re
 const RESEARCHER_CAPTION_SECONDS: float = 7.0
 const COLOUR_RESEARCHER := Color("f4c95d")
 
+const VERB_DESCRIPTIONS := {
+	Enums.VerbType.BURN: "Hit nearby targets",
+	Enums.VerbType.SHIELD: "Block incoming damage",
+	Enums.VerbType.GROW: "Double your punch strength",
+	Enums.VerbType.STRETCH: "Lunge forward",
+	Enums.VerbType.ROLL: "Boost your movement speed",
+	Enums.VerbType.JUMP: "Leap higher",
+	Enums.VerbType.BOUNCE: "Rebound on three landings",
+	Enums.VerbType.FREEZE: "Slow nearby Residuals",
+	Enums.VerbType.REWIND: "Return to an earlier position",
+}
+
 var current_screen: StringName = SCREEN_MAIN_MENU
 var game: Node = null
 
@@ -44,6 +56,7 @@ var port_spin: SpinBox
 var selection_timer_label: Label
 var researcher_caption: PanelContainer
 var researcher_caption_label: Label
+var _readout_refresh_in := 0.0
 var _banner_timer: float = 0.0
 var _caption_timer: float = 0.0
 var _selection_deadline_msec: int = -1
@@ -66,6 +79,10 @@ func _process(delta: float) -> void:
 		_caption_timer -= delta
 		if _caption_timer <= 0.0:
 			researcher_caption.hide()
+	_readout_refresh_in -= delta
+	if _readout_refresh_in > 0.0:
+		return
+	_readout_refresh_in = 0.1
 	if current_screen == SCREEN_HUD:
 		_refresh_hud()
 	elif current_screen == SCREEN_VERB_SELECTION and not LobbyManager.verb_selection_complete():
@@ -152,7 +169,7 @@ func _build_shell() -> void:
 	hud_panel.offset_left = 18.0
 	hud_panel.offset_top = 18.0
 	hud_panel.offset_right = -18.0
-	hud_panel.custom_minimum_size.y = 118.0
+	hud_panel.custom_minimum_size.y = 0.0
 	hud_panel.add_theme_stylebox_override("panel", _panel_style(
 			Color(0.025, 0.045, 0.075, 0.90), Color(0.18, 0.54, 0.75), 2))
 	add_child(hud_panel)
@@ -352,7 +369,7 @@ func _show_verb_selection() -> void:
 	var grid := GridContainer.new()
 	grid.name = "VerbChoices"
 	grid.columns = 3
-	grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	grid.add_theme_constant_override("h_separation", 10)
 	grid.add_theme_constant_override("v_separation", 10)
 	content.add_child(grid)
@@ -360,12 +377,21 @@ func _show_verb_selection() -> void:
 	for verb: Enums.VerbType in Enums.VerbType.values():
 		if verb == Enums.VerbType.NONE or verb in claimed:
 			continue
+		var cell := VBoxContainer.new()
+		cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		grid.add_child(cell)
 		var choice := Button.new()
 		choice.text = Enums.verb_name(verb).to_upper()
-		choice.custom_minimum_size = Vector2(0.0, 52.0)
+		choice.custom_minimum_size.y = 36.0
 		choice.pressed.connect(func() -> void: choose_verb(verb))
-		grid.add_child(choice)
-	_add_body("Available Verbs update immediately when another Subject claims one.")
+		cell.add_child(choice)
+		var description := Label.new()
+		description.text = VERB_DESCRIPTIONS[verb]
+		description.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		description.add_theme_font_size_override("font_size", 14)
+		description.add_theme_color_override("font_color", Color(0.73, 0.84, 0.89))
+		cell.add_child(description)
 
 
 func choose_verb(verb: Enums.VerbType) -> bool:
@@ -537,6 +563,9 @@ func _on_phase_changed(phase: TrialCoordinator.Phase, _round_index: int,
 			_hide_lifecycle_panel()
 			_on_banner_requested("LABORATORY ENTRY\nSPACE TO RELEASE • WASD TO STEER THE DROP")
 		TrialCoordinator.Phase.EXPERIMENT:
+			banner_panel.hide()
+			_banner_timer = 0.0
+			_refresh_hud()
 			current_screen = SCREEN_HUD
 			_hide_lifecycle_panel()
 			banner_panel.hide()
@@ -734,7 +763,9 @@ func _refresh_diagnostics_strip() -> void:
 
 
 func _refresh_diagnostics_view() -> void:
-	diagnostics_text.text = SessionDiagnostics.summary_json()
+	var summary := SessionDiagnostics.summary_json()
+	if diagnostics_text.text != summary:
+		diagnostics_text.text = summary
 	if diagnostics_status.text.is_empty():
 		diagnostics_status.text = "Privacy-safe local summary • %s" \
 				% SessionDiagnostics.summary_file_path()
@@ -942,7 +973,10 @@ func _panel_style(background: Color, border: Color, width: int) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
 	style.bg_color = background
 	style.border_color = border
-	style.set_border_width_all(width)
+	style.set_border_width_all(1)
+	style.border_width_top = width
+	style.shadow_color = Color(0.0, 0.012, 0.025, 0.48)
+	style.shadow_size = 4
 	style.set_corner_radius_all(10)
 	style.content_margin_left = 22.0
 	style.content_margin_right = 22.0

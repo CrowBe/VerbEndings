@@ -208,9 +208,9 @@ func _finish_recall() -> void:
 
 
 func _restore_subject_processing() -> void:
+	_prune_invalid_subjects()
 	for subject: Node3D in _subjects.values():
-		if is_instance_valid(subject):
-			subject.set_physics_process(true)
+		subject.set_physics_process(true)
 
 
 func cancel() -> void:

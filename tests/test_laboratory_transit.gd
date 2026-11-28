@@ -117,6 +117,12 @@ func _test_physical_transit(failures: Array[String]) -> void:
 				compound.get_dispensing_line_tube_transform(tube_index)),
 				"Recall must return every Subject to the Assignment Deck tube",
 				failures)
+	# A peer can leave after touching down and before transit teardown.
+	var departed := subjects.pop_back() as Node3D
+	departed.free()
+	transit.cancel()
+	_expect(subjects[0].is_physics_processing(),
+			"cancelling transit after a disconnect restores surviving Subjects", failures)
 	transit.queue_free()
 	for subject: Node3D in subjects:
 		subject.queue_free()

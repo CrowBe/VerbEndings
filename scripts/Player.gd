@@ -138,6 +138,9 @@ var _power_buff: float = 1.0
 ## BOUNCE Expression: landings re-launch while charges remain.
 var _bounce_charges: int = 0
 var _was_on_floor: bool = true
+var _restore_drop_pitch := false
+var _approach_pitch: float
+var _camera_tween: Tween
 ## Position breadcrumbs for REWIND: [{time, pos}], trimmed to a few seconds.
 var _position_history: Array[Dictionary] = []
 
@@ -154,6 +157,7 @@ func _ready() -> void:
 	camera.current = accepts_local_input
 	# The rig is top-level so orbiting the camera never twists the body.
 	camera_rig.top_level = true
+	animation_adapter.update_locomotion(0.0, true)
 	animation_adapter.basic_hit_impact.connect(_resolve_hit)
 
 
@@ -162,6 +166,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	# NETWORK: input handling must run only on the authority peer.
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		if event.relative.y != 0.0:
+			_restore_drop_pitch = false
+			if _camera_tween != null:
+				_camera_tween.kill()
 		camera_rig.rotate_y(-event.relative.x * MOUSE_SENSITIVITY)
 		spring_arm.rotation.x = clampf(
 				spring_arm.rotation.x - event.relative.y * MOUSE_SENSITIVITY,
@@ -174,18 +182,54 @@ func _unhandled_input(event: InputEvent) -> void:
 		)
 
 
+func _camera_relative_input() -> Vector2:
+	var stick := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+	var world_direction := camera_rig.global_basis * Vector3(stick.x, 0.0, stick.y)
+	return Vector2(world_direction.x, world_direction.z)
+
+
+func frame_drop(landing_areas: Node3D) -> void:
+	var closest: Node3D = null
+	for area: Node3D in landing_areas.get_children():
+		if closest == null or global_position.distance_squared_to(area.global_position) \
+				< global_position.distance_squared_to(closest.global_position):
+			closest = area
+	if closest == null:
+		return
+	if _camera_tween != null:
+		_camera_tween.kill()
+	_approach_pitch = spring_arm.rotation.x
+	_restore_drop_pitch = true
+	var offset := closest.global_position - camera_rig.global_position
+	camera_rig.rotation.y = atan2(-offset.x, -offset.z)
+	var horizontal := Vector2(offset.x, offset.z).length()
+	spring_arm.rotation.x = clampf(atan2(offset.y, horizontal), deg_to_rad(-52.0), 0.0)
+
+
+func finish_drop_framing() -> void:
+	if _restore_drop_pitch:
+		_restore_drop_pitch = false
+		_camera_tween = create_tween()
+		_camera_tween.tween_property(spring_arm, "rotation:x", _approach_pitch, 0.4) \
+				.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+
+
+func _combat_input_active() -> bool:
+	return accepts_local_input and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED \
+			and TrialCoordinator.current_phase in [
+				TrialCoordinator.Phase.EXPERIMENT, TrialCoordinator.Phase.COLLAPSE]
+
+
 func _physics_process(delta: float) -> void:
 	# The top-level rig follows the body's position but keeps its own yaw.
 	camera_rig.global_position = global_position + Vector3.UP * 1.2
 	if NetworkSession.is_client():
 		if accepts_local_input:
-			var client_input := Input.get_vector(
-					"move_left", "move_right", "move_forward", "move_back")
-			NetworkSession.submit_movement(client_input,
+			NetworkSession.submit_movement(_camera_relative_input(),
 					Input.is_action_just_pressed("jump"))
-			if Input.is_action_just_pressed("basic_hit"):
+			if _combat_input_active() and Input.is_action_just_pressed("basic_hit"):
 				NetworkSession.request_basic_hit()
-			if Input.is_action_just_pressed("verb_expression"):
+			if _combat_input_active() and Input.is_action_just_pressed("verb_expression"):
 				NetworkSession.request_verb_expression()
 		return
 
@@ -205,25 +249,20 @@ func _physics_process(delta: float) -> void:
 			or network_jump) and is_on_floor():
 		velocity.y = JUMP_VELOCITY
 		animation_adapter.play_jump_start()
-	if accepts_local_input and Input.is_action_just_pressed("basic_hit"):
+	if _combat_input_active() and Input.is_action_just_pressed("basic_hit"):
 		basic_hit()
-	if accepts_local_input and Input.is_action_just_pressed("verb_expression"):
+	if _combat_input_active() and Input.is_action_just_pressed("verb_expression"):
 		express_verb()
 
 	var speed: float = WALK_SPEED * _speed_buff * _tether_check(delta)
 
-	# Camera-relative movement: input is rotated by the rig's yaw.
+	# Both local and remote intents are in world X/Z.
 	var input_dir: Vector2 = Vector2.ZERO
 	if accepts_local_input:
-		input_dir = Input.get_vector(
-				"move_left", "move_right", "move_forward", "move_back")
+		input_dir = _camera_relative_input()
 	elif NetworkSession.is_host():
 		input_dir = NetworkSession.get_movement_intent(get_multiplayer_authority())
-	var direction: Vector3 = Vector3(input_dir.x, 0.0, input_dir.y)
-	if accepts_local_input:
-		direction = camera_rig.global_transform.basis * direction
-	direction.y = 0.0
-	direction = direction.normalized()
+	var direction := Vector3(input_dir.x, 0.0, input_dir.y).normalized()
 
 	if direction:
 		velocity.x = direction.x * speed
@@ -254,6 +293,8 @@ func snapshot() -> Dictionary:
 		"player_id": get_multiplayer_authority(),
 		"transform": global_transform,
 		"velocity": velocity,
+		"grounded": is_on_floor(),
+		"facing": animation_adapter.get_facing_direction(),
 		"stability": stability,
 		"verb_cooldown": _verb_timer,
 		"destabilised": is_destabilised,
@@ -267,6 +308,9 @@ func snapshot() -> Dictionary:
 func apply_replicated_state(state: Dictionary) -> void:
 	global_transform = state.get("transform", global_transform)
 	velocity = state.get("velocity", velocity)
+	var travel := Vector3(velocity.x, 0.0, velocity.z)
+	animation_adapter.face_direction(state.get("facing", travel), 1.0)
+	animation_adapter.update_locomotion(travel.length(), state.get("grounded", is_zero_approx(velocity.y)))
 	stability = state.get("stability", stability)
 	_verb_timer = state.get("verb_cooldown", 0.0)
 	is_destabilised = state.get("destabilised", is_destabilised)
@@ -416,8 +460,9 @@ func express_verb() -> void:
 		return
 	_spend_expression_cost()
 	_verb_timer = get_verb_cooldown()
-	verb_expressed.emit(assigned_verb)
-	animation_adapter.play_verb_expression(Enums.verb_name(assigned_verb))
+	present_expression(assigned_verb, global_position)
+	if NetworkSession.is_host():
+		NetworkSession.broadcast_expression(get_multiplayer_authority(), assigned_verb, global_position)
 
 	match assigned_verb:
 		Enums.VerbType.BURN:
@@ -454,6 +499,13 @@ func express_verb() -> void:
 		Enums.VerbType.REWIND:
 			# Not damaging: snap back to where you were 4 seconds ago.
 			_teleport_to_breadcrumb()
+
+
+func present_expression(verb: Enums.VerbType, origin: Vector3) -> void:
+	verb_expressed.emit(verb)
+	animation_adapter.play_verb_expression(Enums.verb_name(verb))
+	if verb == Enums.VerbType.BURN:
+		animation_adapter.show_burn_pulse(origin, VERB_AREA_RADIUS)
 
 
 ## Impact every residual (and player, PVP-gated) inside the verb radius.

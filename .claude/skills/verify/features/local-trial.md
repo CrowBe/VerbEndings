@@ -11,7 +11,7 @@
 - `lt-hud` shows Round/phase, the `SUBJECT <id> • <VERB> • …` identity row, Stability, Verb Expression cooldown, Round Score, Objective and time remaining.
 - `lt-result` shows the Result Announcement and `CONTINUE`.
 - `lt-thematic` shows `FROM THE RESEARCHER'S BOOTH` with the Protocol's Researcher lines and `CONTINUE`, which opens the next Pair Draft.
-- `lt-complete` shows `TRIAL COMPLETE` and `MAIN MENU` after Round Three (no journey yet).
+- `lt-complete` shows `TRIAL COMPLETE` and `MAIN MENU` after Round Three.
 
 ## How to get to it (user POV)
 
@@ -36,9 +36,12 @@ Preconditions:
 - **Full Round.** `journeys/local-trial-round.steps` waits out the 180 s Experiment, continues through the Result Announcement and the Thematic Moment (`wait_screen thematic_moment`), and reaches the Round Two Brief. Run it with `--timeout 420`.
 - **Proof.** `journeys/local-trial-entry.steps` captures `01-verb-selection`, `03-experiment-brief`, `04-laboratory-entry`, `04-release.json`, `04-drop` and `05-experiment-hud`.
 
+Run `scripts/verify.sh run journeys/local-full-trial.steps --timeout 720` to play through the three Result Announcements, capture the Trial Winner and return to the main menu.
+
 ## Gotchas
 
 - A one-Subject roster never shows the `pair_draft` screen. `wait_phase PAIR_DRAFT` times out; wait for `experiment_brief` instead.
-- During the Experiment the game captures the mouse. On the user's desktop this locks their pointer while the window has focus. Journeys end with `key Escape`, the player's own release.
+- During the Experiment the game captures the mouse. On the user's desktop this locks their pointer while the window has focus. Escape releases the mouse during play. The main menu also releases it.
+- The Experiment HUD clears the Laboratory Entry prompt as soon as play begins.
 - `presentation_snapshot().hud_text` includes the hidden `◆ CRITICAL STABILITY ◆` label text. Use `critical_cue_visible` for the cue's state.
 - Each Experiment lasts its Protocol's `duration_seconds` (180 s by default), so a full three-Round journey takes more than 10 minutes. Give `run` a matching `--timeout`.
