@@ -54,8 +54,8 @@ Write a step file: one step per line, `#` comments, and arguments quoted with `"
 | `wait_phase <PHASE> [s]` | Wait for the `TrialCoordinator.Phase` key: `IDLE`, `VERB_SELECTION`, `PAIR_DRAFT`, `EXPERIMENT_BRIEF`, `LABORATORY_ENTRY`, `EXPERIMENT`, `RECALL`, `RESULT_ANNOUNCEMENT`, `COLLAPSE`, `COMPLETE`. |
 | `wait_text "<text>" [s]` | Wait until any visible Label/Button/LineEdit/TextEdit contains the text (default 10 s). |
 | `expect_text "<text>"` / `expect_absent "<text>"` | Assert visible text now. |
-| `click "<button text>"` | Click the visible, enabled button whose text matches exactly. On failure it logs the visible buttons. |
-| `click_node <NodeName>` | Click a visible control by node name, such as `HostAddress` or `SessionPort`. |
+| `click "<button text>"` | Scroll the matching visible, enabled button into view and click it. The button text must match exactly. |
+| `click_node <NodeName>` | Scroll a visible control into view and click it by node name, such as `HostAddress` or `SessionPort`. |
 | `key <Key>` | Press and release a key: `F5`–`F8`, `Space`, `Escape`, `Enter`, `ctrl+a`. |
 | `hold <Key> <s>` | Hold a key, such as `hold W 1.0` to steer. |
 | `type "<text>"` | Type characters into the focused control. |

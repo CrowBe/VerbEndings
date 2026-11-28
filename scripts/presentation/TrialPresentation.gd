@@ -563,13 +563,11 @@ func _on_phase_changed(phase: TrialCoordinator.Phase, _round_index: int,
 			_hide_lifecycle_panel()
 			_on_banner_requested("LABORATORY ENTRY\nSPACE TO RELEASE • WASD TO STEER THE DROP")
 		TrialCoordinator.Phase.EXPERIMENT:
-			banner_panel.hide()
-			_banner_timer = 0.0
-			_refresh_hud()
 			current_screen = SCREEN_HUD
 			_hide_lifecycle_panel()
 			banner_panel.hide()
 			_banner_timer = 0.0
+			_refresh_hud()
 			hud_panel.show()
 		TrialCoordinator.Phase.RECALL:
 			_hide_lifecycle_panel()

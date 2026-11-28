@@ -159,6 +159,16 @@ func _click_control(control: Control, label: String) -> bool:
 	if control == null or not control.is_visible_in_tree():
 		_note("control '%s' not visible" % label)
 		return false
+	var ancestor := control.get_parent()
+	while ancestor != null:
+		if ancestor is ScrollContainer:
+			var previous_scroll := Vector2i(ancestor.scroll_horizontal, ancestor.scroll_vertical)
+			ancestor.ensure_control_visible(control)
+			if previous_scroll != Vector2i(ancestor.scroll_horizontal, ancestor.scroll_vertical):
+				await process_frame
+				if not is_instance_valid(control):
+					return false
+		ancestor = ancestor.get_parent()
 	var pos := root.get_final_transform() * control.get_global_rect().get_center()
 	await _mouse_button(MOUSE_BUTTON_LEFT, pos)
 	return true
