@@ -1,0 +1,17 @@
+[gd_scene load_steps=3 format=3]
+
+[sub_resource type="StandardMaterial3D" id="Ember"]
+shading_mode = 0
+albedo_color = Color(1, 0.43, 0.09, 1)
+
+[sub_resource type="TorusMesh" id="Wavefront"]
+material = SubResource("Ember")
+inner_radius = 0.94
+outer_radius = 1.0
+rings = 48
+ring_segments = 6
+
+[node name="BurnPulse" type="MeshInstance3D"]
+top_level = true
+cast_shadow = 0
+mesh = SubResource("Wavefront")

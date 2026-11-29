@@ -8,6 +8,7 @@ extends Node
 
 signal basic_hit_impact
 
+const BURN_PULSE := preload("res://scenes/presentation/BurnPulse.tscn")
 const MOVEMENT_DEAD_ZONE: float = 0.1
 const BASIC_HIT_CLIP: StringName = &"basic_hit"
 
@@ -31,8 +32,9 @@ func set_visual_visible(is_visible: bool) -> void:
 func face_direction(direction: Vector3, turn_amount: float) -> void:
 	if visual_root == null or direction.is_zero_approx():
 		return
+	var local_direction := visual_root.get_parent_node_3d().global_basis.inverse() * direction
 	visual_root.rotation.y = lerp_angle(
-			visual_root.rotation.y, atan2(direction.x, direction.z), turn_amount)
+			visual_root.rotation.y, atan2(local_direction.x, local_direction.z), turn_amount)
 
 
 func get_facing_direction() -> Vector3:
@@ -75,6 +77,20 @@ func basic_hit_contact() -> void:
 
 func play_verb_expression(verb_name: String) -> void:
 	play_semantic(StringName("verb_expression_%s" % verb_name.to_lower()))
+
+
+func show_burn_pulse(origin: Vector3, radius: float) -> void:
+	if visual_root == null or not visual_root.is_visible_in_tree():
+		return
+	var pulse := BURN_PULSE.instantiate() as MeshInstance3D
+	visual_root.add_child(pulse)
+	pulse.global_position = origin + Vector3.UP * 0.15
+	pulse.scale = Vector3(0.25, 1.0, 0.25)
+	var tween := pulse.create_tween()
+	tween.tween_property(pulse, "scale", Vector3(radius, 1.0, radius), 0.28) \
+			.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tween.tween_property(pulse, "transparency", 1.0, 0.18)
+	tween.tween_callback(pulse.queue_free)
 
 
 func play_stability_loss() -> void:

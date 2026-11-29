@@ -147,6 +147,8 @@ func _drive_client_draft(own_id: int) -> void:
 
 
 func _finish_interactive_draft(own_id: int) -> void:
+	if _reported:
+		return
 	var partner_id: int = VerbChainManager.get_partner_id(own_id)
 	if partner_id == own_id or partner_id == -1:
 		_fail("Subject %d left the Pair Draft without a Partner" % own_id)

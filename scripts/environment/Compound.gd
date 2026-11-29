@@ -4,6 +4,7 @@ extends Node3D
 
 const KIT_PIECE_SCENE: PackedScene = preload(
 		"res://scenes/environment/EnvironmentKitPiece.tscn")
+const SPECIMEN_COLUMN_SCENE := preload("res://scenes/environment/SpecimenColumn.tscn")
 const CONTAINMENT_TOOL_SCENE: PackedScene = preload(
 		"res://scenes/environment/ContainmentTool.tscn")
 
@@ -35,6 +36,7 @@ const DOOR_CLEAR_HEIGHT_M: float = 4.5
 const BARRIER_HEIGHT_M: float = 1.2
 const SUBJECT_CAPACITY: int = 24
 const DISPENSING_TUBE_COLUMNS: int = 8
+const DROP_ROW_DEPTHS_M: Array[float] = [-6.0, 0.0, 12.0]
 const DISPENSING_TUBE_SPACING_M: float = 2.0
 const CRITICAL_CUE_ROTATION_SPEED: float = 2.4
 
@@ -767,10 +769,14 @@ func _build_laboratory_transit(laboratory: Node3D) -> void:
 		var row: int = tube_index / DISPENSING_TUBE_COLUMNS
 		var column: int = tube_index % DISPENSING_TUBE_COLUMNS
 		var lateral: float = (column - (DISPENSING_TUBE_COLUMNS - 1) * 0.5) * 3.0
-		var depth: float = (row - 1) * 4.0
+		var depth: float = DROP_ROW_DEPTHS_M[row]
 		var drop_socket := Marker3D.new()
 		drop_socket.name = "Socket%02d" % tube_index
-		drop_socket.position = Vector3(lateral, 16.0, depth)
+		# Leave a clear descent lane on either side of tall central machinery.
+		var drop_x := lateral
+		if row < 2:
+			drop_x += signf(lateral) * 6.0
+		drop_socket.position = Vector3(drop_x, 16.0, depth)
 		drop_socket.set_meta("independent_release", true)
 		drop_sockets.add_child(drop_socket)
 
@@ -838,9 +844,7 @@ func _build_lab_apparatus(
 					EnvironmentKitPiece.Kind.COLUMN, Vector3(1.5, 7.0, 1.5),
 					pylon_position, 0.0, COLOUR_CUE)
 	else:
-		_add_piece(apparatus, &"SpecimenColumn",
-				EnvironmentKitPiece.Kind.COLUMN, Vector3(8.0, 14.0, 8.0),
-				Vector3.ZERO, 0.0, COLOUR_HEAVY)
+		apparatus.add_child(SPECIMEN_COLUMN_SCENE.instantiate())
 		for vent_index: int in 4:
 			var angle: float = deg_to_rad(vent_index * 90.0)
 			_add_piece(apparatus, &"SpecimenVent",

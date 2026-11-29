@@ -30,6 +30,14 @@ var survival_seconds: Dictionary = {}
 var material_secured: Dictionary = {}
 
 var _apparatus: Array[PuzzleUnit] = []
+var _landing_centres: Array[Vector3] = []
+
+
+func configure_compound(compound: Compound) -> void:
+	_landing_centres.clear()
+	var lab := compound.get_laboratory(&"AppliedAttrition")
+	for pad: Node3D in lab.get_node("LandingAreas").get_children():
+		_landing_centres.append(lab.to_local(pad.global_position))
 
 
 func _ready() -> void:
@@ -108,19 +116,32 @@ func _scatter_apparatus() -> void:
 
 
 func _pick_clear_position(placed: Array[Vector3]) -> Vector3:
-	# Rejection-sample a spot with clearance; give up gracefully after a
-	# few tries so a crowded scatter area still fills.
-	for _attempt: int in 20:
+	# Prefer full apparatus spacing. When the field fills, preserve the Drop
+	# areas and take the sampled point with the most room around it.
+	var best := Vector3(scatter_half_extent, 0.0, scatter_half_extent)
+	var best_distance := -1.0
+	for attempt in 48:
 		var candidate := Vector3(
 				randf_range(-scatter_half_extent, scatter_half_extent), 0.0,
 				randf_range(-scatter_half_extent, scatter_half_extent))
-		var clear: bool = true
+		if _overlaps_landing_area(candidate):
+			continue
+		var distance := INF
 		for existing: Vector3 in placed:
-			if candidate.distance_to(existing) < APPARATUS_CLEARANCE:
-				clear = false
-				break
-		if clear:
+			distance = minf(distance, candidate.distance_to(existing))
+		if distance >= APPARATUS_CLEARANCE:
 			return candidate
-	return Vector3(
-			randf_range(-scatter_half_extent, scatter_half_extent), 0.0,
-			randf_range(-scatter_half_extent, scatter_half_extent))
+		if distance > best_distance:
+			best = candidate
+			best_distance = distance
+	return best
+
+
+func _overlaps_landing_area(candidate: Vector3) -> bool:
+	for centre: Vector3 in _landing_centres:
+		var offset := candidate - centre
+		# The pad extends 4 m from its centre. Allow another 4 m for the
+		# apparatus footprint, including loose crates and funnel balls.
+		if absf(offset.x) <= 8.0 and absf(offset.z) <= 8.0:
+			return true
+	return false

@@ -86,6 +86,9 @@ jobs:
       - name: Laboratory Entry, Drop, and Recall tests
         run: godot --headless --path . tests/TestLaboratoryTransit.tscn
 
+      - name: Drop route steering tests
+        run: godot --headless --fixed-fps 60 --path . tests/TestDropRoutes.tscn
+
       - name: Player-facing Trial presentation tests
         run: godot --headless --path . tests/TestTrialPresentation.tscn
 

@@ -339,6 +339,11 @@ func _on_trial_phase_changed(phase: TrialCoordinator.Phase, _round_index: int,
 		if not laboratory_transit.begin_entry(
 				compound, laboratory_id, local_subjects):
 			TrialCoordinator.complete_laboratory_entry()
+		elif local_player != null:
+			var lab := compound.get_laboratory(laboratory_id)
+			local_player.frame_drop(lab.get_node("LandingAreas"))
+	elif phase == TrialCoordinator.Phase.EXPERIMENT and local_player != null:
+		local_player.finish_drop_framing()
 	elif phase == TrialCoordinator.Phase.RECALL:
 		if current_round != null:
 			current_round.process_mode = Node.PROCESS_MODE_DISABLED

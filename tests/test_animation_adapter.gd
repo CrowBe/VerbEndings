@@ -31,6 +31,15 @@ func _run() -> void:
 	_expect(player.current_animation == &"move", "locomotion selects move")
 	subject.animation_adapter.update_locomotion(0.0, true)
 	_expect(player.current_animation == &"idle", "locomotion selects idle")
+	# Adaptive Containment's sockets rotate the Subject relative to the world.
+	subject.rotation.y = TAU / 3.0
+	subject.apply_replicated_state({"velocity": Vector3.RIGHT * 5.0, "grounded": true,
+			"facing": Vector3.RIGHT})
+	_expect(player.current_animation == &"move" and subject.animation_adapter.get_facing_direction().is_equal_approx(Vector3.RIGHT),
+			"a replicated moving Subject walks and faces its authoritative heading")
+	subject.apply_replicated_state({"velocity": Vector3.ZERO, "grounded": true,
+			"facing": Vector3.RIGHT})
+	_expect(player.current_animation == &"idle", "a replicated stationary Subject idles")
 	subject.animation_adapter.set_visual_visible(false)
 	_expect(not subject.get_node("Visual").visible,
 			"Subject presentation can be hidden independently")

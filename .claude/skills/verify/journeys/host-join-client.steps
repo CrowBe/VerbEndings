@@ -19,4 +19,10 @@ expect_text "+ Subject 1"
 expect "VerbChainManager.get_partner_id(1) > 1"
 snapshot 03-client-experiment-brief
 shot 03-client-experiment-brief
+wait_screen hud 30
+wait_expr "SubjectRoster.body_of(1) != null and SubjectRoster.body_of(1).has_node('Visual/BurnPulse')" 12
+wait 0.12
+shot remote-burn
+check_forward_steering
+shot client-after-steering
 quit

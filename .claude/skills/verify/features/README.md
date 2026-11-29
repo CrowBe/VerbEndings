@@ -34,6 +34,6 @@ Each feature file starts with an H1 title and one paragraph describing the playe
 | Feature | Journey | Status |
 | --- | --- | --- |
 | [Session diagnostics](./diagnostics.md) | `journeys/diagnostics.steps` | Passes |
-| [Local Trial](./local-trial.md) | `journeys/local-trial-entry.steps` | Passes through the Experiment HUD; Trial completion has no journey yet |
+| [Local Trial](./local-trial.md) | `journeys/local-trial-entry.steps`, `journeys/local-trial-round.steps`, `journeys/local-full-trial.steps` | Drop, Experiment HUD, three Round results and Thematic Moments, Trial Winner and return to menu |
 | [Developer quick start](./quick-start.md) | `journeys/quick-start.steps` | Passes |
-| [Host and join](./host-join.md) | `journeys/host-join-host.steps` + `journeys/host-join-client.steps` | Passes through the shared Experiment Brief |
+| [Host and join](./host-join.md) | `journeys/host-join-host.steps` + `journeys/host-join-client.steps` | Shared Brief, replicated BURN and client camera-relative steering |
