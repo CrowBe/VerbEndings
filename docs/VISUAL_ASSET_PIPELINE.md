@@ -6,6 +6,10 @@ Gameplay scenes own root node types, collision, signals, and behaviour. Imported
 
 The repository contains primitive Godot meshes and procedural tweens alongside an imported production-preparation Material Dispenser prop behind a Godot-owned gameplay boundary. The Adaptive Containment specimen column has an editable Blender source and an opaque runtime proxy with Godot-owned collision. [Specimen column brief](art/adaptive_containment/specimen_delivery_column/BRIEF.md)
 
+The facility kit has editable Blender models in `assets/source/kit/facility/` and single-mesh GLBs in `assets/exports/kit/`. Sources retain individual components and their materials. Runtime meshes are joined at identity with a floor-centred origin, apart from the pressure-shell sector whose origin is the Compound axis. Godot instances wall cladding in 4 m bays. Surface shaders live in `assets/materials/facility/`.
+
+The Residual uses a 4,800-triangle textured GLB with separate stride and breathing blend shapes. Its packed Blender source is `assets/source/actors/residual/residual.blend`. The runtime animation library drives the shapes through the same semantic idle and move clips as the Subject.
+
 Production assets use this layout:
 
 ```text

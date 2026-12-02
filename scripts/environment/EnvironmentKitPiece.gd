@@ -56,6 +56,40 @@ const GROUND_TOP_TOLERANCE_M: float = 0.01
 # resources. Nothing mutates a kit piece's visual resources after creation.
 static var _shared_materials: Dictionary = {}
 static var _shared_box_meshes: Dictionary = {}
+static var _imported_meshes: Dictionary = {}
+
+var _surface_finish: Material
+var _visual_model: Mesh
+
+
+## Facility kit exports contain a single joined, floor-centred mesh at identity.
+static func model_mesh(scene: PackedScene) -> Mesh:
+	if not _imported_meshes.has(scene):
+		var model := scene.instantiate()
+		var visual := model.get_child(0) as MeshInstance3D
+		_imported_meshes[scene] = visual.mesh
+		visual.mesh = null
+		model.free()
+	return _imported_meshes[scene]
+
+
+func apply_finish(material: Material) -> void:
+	_surface_finish = material
+	_update_surface()
+
+
+func fit_model(scene: PackedScene) -> void:
+	_visual_model = model_mesh(scene)
+	_update_surface()
+
+
+func _update_surface() -> void:
+	var visual := get_node_or_null("Visual") as MeshInstance3D
+	if visual != null:
+		visual.material_override = _surface_finish
+		if _visual_model != null:
+			visual.mesh = _visual_model
+			visual.position = Vector3.ZERO
 
 
 func _ready() -> void:
@@ -119,6 +153,7 @@ func _rebuild() -> void:
 		_build_column()
 	else:
 		_build_box(&"Visual", dimensions, Vector3(0.0, dimensions.y * 0.5, 0.0))
+	_update_surface()
 
 
 func _detach_visual_meshes() -> void:

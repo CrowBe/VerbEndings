@@ -134,11 +134,13 @@ func _physics_process(delta: float) -> void:
 			velocity.x = 0.0
 			velocity.z = 0.0
 			move_and_slide()
+			animation_adapter.update_locomotion(0.0, is_on_floor())
 			return
 		target_position = target.global_position
 
 	var to_target: Vector3 = target_position - global_position
 	to_target.y = 0.0
+	animation_adapter.face_direction(to_target, minf(1.0, 12.0 * delta))
 	var distance: float = to_target.length()
 	if distance > ATTACK_RANGE:
 		var chase: Vector3 = to_target.normalized() * get_speed()
@@ -201,6 +203,7 @@ func _advance_facility_entry(delta: float) -> void:
 		entry_complete = true
 		facility_entry_completed.emit(self, entry_opening_id)
 		return
+	animation_adapter.face_direction(to_threshold, 1.0)
 	var entry_velocity: Vector3 = to_threshold.normalized() * FACILITY_ENTRY_SPEED
 	velocity.x = entry_velocity.x
 	velocity.z = entry_velocity.z

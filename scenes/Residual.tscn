@@ -1,17 +1,14 @@
-[gd_scene load_steps=7 format=3 uid="uid://cvbendmonster1"]
+[gd_scene load_steps=8 format=3 uid="uid://cvbendmonster1"]
 
 [ext_resource type="Script" path="res://scripts/enemies/Residual.gd" id="1_residual"]
 [ext_resource type="Script" path="res://scripts/presentation/AnimationAdapter.gd" id="2_adapter"]
 
+[ext_resource type="PackedScene" path="res://assets/exports/residuals/residual.glb" id="3_body"]
+[ext_resource type="AnimationLibrary" path="res://assets/animation/residual_locomotion.tres" id="4_locomotion"]
+
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_residual"]
 radius = 0.35
 height = 0.9
-
-[sub_resource type="CapsuleMesh" id="CapsuleMesh_residual"]
-radius = 0.35
-height = 0.9
-radial_segments = 24
-rings = 4
 
 [sub_resource type="SphereMesh" id="SphereMesh_verb"]
 radius = 0.42
@@ -34,9 +31,15 @@ shape = SubResource("CapsuleShape3D_residual")
 
 [node name="Visual" type="Node3D" parent="."]
 
-[node name="ResidualMesh" type="MeshInstance3D" parent="Visual"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.45, 0)
-mesh = SubResource("CapsuleMesh_residual")
+[node name="ResidualMesh" parent="Visual" instance=ExtResource("3_body")]
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="Visual"]
+root_node = NodePath("../ResidualMesh")
+libraries = {
+&"": ExtResource("4_locomotion")
+}
+autoplay = "idle"
+playback_default_blend_time = 0.1
 
 [node name="VerbTreatment" type="MeshInstance3D" parent="Visual"]
 visible = false
@@ -51,3 +54,4 @@ mesh = SubResource("TorusMesh_adverb")
 [node name="AnimationAdapter" type="Node" parent="."]
 script = ExtResource("2_adapter")
 visual_root_path = NodePath("../Visual")
+animation_player_path = NodePath("../Visual/AnimationPlayer")

@@ -1,0 +1,85 @@
+[gd_resource type="AnimationLibrary" load_steps=4 format=3]
+
+[sub_resource type="Animation" id="Animation_2tc3x"]
+resource_name = "RESET"
+length = 0.54
+tracks/0/type = "blend_shape"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("ResidualBody:LeftStep")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = PackedFloat32Array(0, 1, 0)
+tracks/1/type = "blend_shape"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("ResidualBody:RightStep")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = PackedFloat32Array(0, 1, 0)
+tracks/2/type = "blend_shape"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("ResidualBody:Inhale")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = PackedFloat32Array(0, 1, 0)
+
+[sub_resource type="Animation" id="Animation_7ftnr"]
+resource_name = "idle"
+length = 1.7
+loop_mode = 1
+tracks/0/type = "blend_shape"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("ResidualBody:LeftStep")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = PackedFloat32Array(0, 1, 0, 0.425, 1, 0, 0.85, 1, 0, 1.275, 1, 0, 1.7, 1, 0)
+tracks/1/type = "blend_shape"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("ResidualBody:RightStep")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = PackedFloat32Array(0, 1, 0, 0.425, 1, 0, 0.85, 1, 0, 1.275, 1, 0, 1.7, 1, 0)
+tracks/2/type = "blend_shape"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("ResidualBody:Inhale")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = PackedFloat32Array(0, 1, 0, 0.425, 1, 0.53, 0.85, 1, 1, 1.275, 1, 0.46, 1.7, 1, 0)
+
+[sub_resource type="Animation" id="Animation_s6tgw"]
+resource_name = "move"
+length = 0.54
+loop_mode = 1
+tracks/0/type = "blend_shape"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("ResidualBody:LeftStep")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = PackedFloat32Array(0, 1, 0, 0.135, 1, 1, 0.27, 1, 0, 0.405, 1, 0, 0.54, 1, 0)
+tracks/1/type = "blend_shape"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("ResidualBody:RightStep")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = PackedFloat32Array(0, 1, 0, 0.135, 1, 0, 0.27, 1, 0, 0.405, 1, 1, 0.54, 1, 0)
+tracks/2/type = "blend_shape"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("ResidualBody:Inhale")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = PackedFloat32Array(0, 1, 0, 0.135, 1, 0, 0.27, 1, 0, 0.405, 1, 0, 0.54, 1, 0)
+
+[resource]
+_data = {
+"RESET": SubResource("Animation_2tc3x"),
+"idle": SubResource("Animation_7ftnr"),
+"move": SubResource("Animation_s6tgw")
+}
