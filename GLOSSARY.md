@@ -11,7 +11,7 @@ This document is the canonical source of truth for VerbEndings domain language a
 - **Semantic Adaptation Droplet (SAD)** is the facility's formal classification for the adaptive substrate from which a Subject originates.
 - **Blob** is the Researcher's sole affectionate colloquialism for a Subject.
 - A **Verb** is a single-word capability issued by the Semantic Engine and always written in capitals: GROW, BURN, FREEZE.
-- A Subject claims one unique Verb during Verb Selection and keeps it for the whole Trial.
+- A Subject claims one unique Verb during Verb Selection and keeps it for the whole Trial. Its cream substrate takes on the selected Verb’s colour when the claim is accepted.
 
 Do not use `character`, `unit`, `avatar`, `Droplet`, `Drop` or `blob` interchangeably with Subject. Droplet describes classification and origin; Drop has a separate lifecycle meaning below.
 

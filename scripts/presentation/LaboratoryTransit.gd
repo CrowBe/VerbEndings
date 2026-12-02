@@ -63,6 +63,7 @@ func begin_entry(
 		_subjects[subject_id] = subject
 		_released[subject_id] = false
 		_landed[subject_id] = false
+		subject.animation_adapter.update_locomotion(0.0, true)
 		subject.set_physics_process(false)
 		subject.set("velocity", Vector3.ZERO)
 		# The opaque internal tube journey is a presentation cut from the
@@ -113,6 +114,8 @@ func begin_recall(
 				laboratory_id, tube_index)
 		_place_subject(subject, aperture)
 		_recall_starts[subject_id] = aperture
+		subject.animation_adapter.update_locomotion(0.0, true)
+		subject.animation_adapter.play_semantic(&"recall")
 	mode = Mode.RECALL
 	set_physics_process(not _subjects.is_empty())
 	return not _subjects.is_empty()

@@ -288,10 +288,7 @@ Run the animation adapter suite with:
 godot4.3 --headless --path . tests/TestAnimationAdapter.tscn
 ```
 
-It verifies the semantic clip names reachable through the adapter, gameplay
-functioning with the visual subtree hidden, and single-Impact basic-hit
-resolution for the proxy fallback, a production clip without a contact
-marker, and a production clip with one.
+It verifies in-place Subject movement, independent Verb colours on claims before and after spawn, and the body clip and twelve-frame sprite for each Expression. It also checks the return to locomotion, gameplay collision with hidden visuals, and single-Impact contact for the jelly arm, the proxy and marked or unmarked production clips.
 
 Run the Compound topology and spatial-contract suite with:
 

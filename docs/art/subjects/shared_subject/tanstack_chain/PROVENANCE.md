@@ -1,6 +1,6 @@
 # Shared Subject (SAD) — @tanstack/ai-meshy chain provenance
 
-The rigged Shared Subject and the prompted idle and walk are runtime exports under `assets/exports/subjects/shared_subject/`. `Player.tscn` instances the rigged visual and uses the shared locomotion library at `assets/animation/shared_subject_locomotion.tres`.
+This package contains the Meshy rig and prompted idle and walk studies. The [Shared Subject brief](../BRIEF.md) documents the playable model.
 
 ## Approval
 
@@ -99,10 +99,10 @@ Each motion job was applied with `meshy3DModel('animation')`, `rig_task_id` = th
 | `shared_subject_meshy6_chain_idle.glb` | `f46dbbb62a27c33716fe5dc6f9d1d064d8319631169b6ba5ba73a46cf093de3d` | 21181732 |
 | `shared_subject_meshy6_chain_walk.glb` | `7dc95d7c6a4e735fd43089b5ef7bb8690f8c36207fb4f21549fa91b6f7e223f5` | 21181700 |
 
-## Runtime presentation and inspection
+## Rig and motion inspection
 
-The Player retains its 1.2 m high, 0.45 m radius gameplay capsule and uses one skinned rigged visual. The imported character faces Godot +Z with no additional scale or rotation. The rest-pose rig is Y-up with feet at Y = 0; its T-pose is 1.25 m wide and 1.2 m high. The coat and body share one mesh and deform with the skeleton. The substrate reads paler and cooler than the warm cream reference, and the body is fuller through the belly and coat. PBR maps include base colour, metallic-roughness, normal and emissive.
+The rigged study faces Godot +Z with no additional scale or rotation. The rest-pose rig is Y-up with feet at Y = 0; its T-pose is 1.25 m wide and 1.2 m high. The coat and body share one mesh and deform with the skeleton. The substrate reads paler and cooler than the warm cream reference, and the body is fuller through the belly and coat. PBR maps include base colour, metallic-roughness, normal and emissive.
 
-The shared library contains looping `idle` and `move` clips derived from the respective `retarget_clip` animations. The prompted walk plays in place with fixed horizontal hip position, retains its vertical hip bob and rotational sway, and loops with matching start and end poses. Gameplay moves the CharacterBody3D. Other semantic actions use the adapter's existing fallbacks where available, including the proxy fist for `basic_hit`.
+The shared library contains looping `idle` and `move` clips derived from the respective `retarget_clip` animations. The prompted walk plays in place with fixed horizontal hip position, retains its vertical hip bob and rotational sway, and loops with matching start and end poses.
 
 The source previews were inspected using headless three.js r170 and Chrome. The idle and walk deform the coat, arms and legs without obvious exploding vertices or broken necks in those frames. The original clips each last 2.967 seconds; idle has subtle breathing and squash, and the prompted walk has stepping and arm swing.

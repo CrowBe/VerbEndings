@@ -47,10 +47,10 @@ Actor packages also contain a neutral shared-identity turnaround, semantic surfa
 
 | Asset family | Current evidence | Missing canonical evidence |
 | --- | --- | --- |
-| Shared Subject | **Production Source.** Neutral Meshy-6 concept `assets/source/subjects/shared_subject/shared_subject_meshy6_neutral_concept.glb` (batch 1) plus production turnaround and `meshy_inputs/subject_neutral_*`. Prior Verb-colour turnarounds retained as lineage. Wrong-design meshy6/6b pruned. | Blender retopo/reconstruction; separate body, eyes, suit, and identity surfaces; rig; semantic animation clips; runtime GLB under `assets/exports/`. |
+| Shared Subject | **Integrated Production.** The coloured turnarounds inform the playable droplet and its ivory coat. Editable Blender source and runtime GLB are paired with `droplet_motion.tres`. | Covered by the [Shared Subject brief](subjects/shared_subject/BRIEF.md). |
 | Subject identity | Partial within the shared Subject sheets. | Stable suit-number treatment and replaceable identity panel that remain independent from any claimed Verb. Generated `SAD SHIELD` text, barcode detail, and permanent Verb colour are excluded. |
-| Subject Verb Effects | Wave-4 free sheet (see `docs/art/WAVE4_FREE_SHEETS.md`; flaws listed there). Written per-Verb colour, silhouette, icon, and motion contract only. | One treatment sheet for each of BURN, SHIELD, GROW, STRETCH, ROLL, JUMP, BOUNCE, FREEZE, and REWIND, shown on the same neutral Subject and readable without colour alone. |
-| Subject physical states | Wave-4 free sheet (see `docs/art/WAVE4_FREE_SHEETS.md`; flaws listed there). Greybox animation hooks only. | Idle, movement, jump, landing, basic Impact, Stability Loss, Critical Stability, Destabilisation, Drop, and Recall deformation keys. |
+| Subject Verb Effects | Nine Expression sheets, nine animated body poses and a twelve-frame flipbook for each Verb. | Covered by the per-Verb sheets and runtime atlas. |
+| Subject physical states | Physical-state sheet and runtime poses for locomotion, Impact, Stability Loss, Critical Stability, Destabilisation, Drop and Recall. | Covered by the sheet and playable Subject. |
 | Researcher | **Production Source.** Meshy-6 concept `assets/source/actors/researcher/researcher_meshy6_concept.glb` (batch 1) plus production sheet and `meshy_inputs/`. FLUX intro remains secondary. | Blender retopo; booth attachment to Assignment Deck greybox; runtime export. |
 | Residual | Runtime proxy, editable Blender source, Meshy concept and production sheet. The textured body has a worn wrap and three locomotion blend shapes. | Assumed-Verb treatment sheet. |
 | Residual Adverb overlay | Wave-4 free sheet (see `docs/art/WAVE4_FREE_SHEETS.md`; flaws listed there). Runtime hook and written behaviour contract only. | Separate material and motion grammar for unsanctioned Adverbs that cannot be mistaken for a tenth Verb. |
@@ -120,6 +120,6 @@ Actor packages also contain a neutral shared-identity turnaround, semantic surfa
 
 ## Retained Source Disposition
 
-Wrong-design Shared Subject concept GLBs (meshy6/6b) and their controlled renders were pruned. Batch-1 **neutral** concept is Production Source under `assets/source/subjects/shared_subject/`. `Player.tscn` still uses greybox presentation; retopo/runtime export remain open.
+The playable Subject pairs the Blender model in `assets/source/subjects/shared_subject/droplet.blend` with the runtime `droplet.glb`, a shared animation library and individual Verb colours.
 
 The third-pass FLUX intro is Context Reference. Its Compound mass, elevated Researcher context, Semantic Engine machinery, generated motion, and synchronised audio are useful; its dark detail density, adjacent coloured outlets, and permanently Verb-coloured Subject presentation are not canonical asset specifications.

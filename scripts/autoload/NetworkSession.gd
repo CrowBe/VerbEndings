@@ -156,6 +156,19 @@ func request_verb_expression() -> void:
 		_request_action.rpc_id(1, &"verb_expression")
 
 
+func broadcast_basic_hit(player_id: int) -> void:
+	if is_host() and not multiplayer.get_peers().is_empty():
+		_receive_basic_hit.rpc(player_id)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _receive_basic_hit(player_id: int) -> void:
+	var subject: Node = SubjectRoster.body_of(player_id)
+	if subject != null:
+		# Only the host opens an Impact attempt. A peer plays the pose alone.
+		subject.animation_adapter.play_semantic(&"basic_hit")
+
+
 func broadcast_expression(player_id: int, verb: Enums.VerbType, origin: Vector3) -> void:
 	if is_host() and not multiplayer.get_peers().is_empty():
 		_receive_expression.rpc(player_id, verb, origin)

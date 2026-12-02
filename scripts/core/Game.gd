@@ -44,7 +44,7 @@ func _ready() -> void:
 	CollapseManager.collapse_stage_changed.connect(_on_collapse_stage_changed)
 	CollapseManager.collapse_state_replicated.connect(_apply_collapse_composition)
 	NetworkSession.roster_changed.connect(_on_network_roster_changed)
-	LobbyManager.verb_selected.connect(_on_network_verb_selected)
+	LobbyManager.verb_selected.connect(_on_verb_selected)
 	laboratory_transit = LABORATORY_TRANSIT_SCRIPT.new() as LaboratoryTransit
 	transit_root.add_child(laboratory_transit)
 	laboratory_transit.entry_completed.connect(_on_laboratory_entry_completed)
@@ -280,10 +280,8 @@ func _on_network_roster_changed(player_ids: Array[int]) -> void:
 			break
 
 
-func _on_network_verb_selected(player_id: int, verb: Enums.VerbType,
+func _on_verb_selected(player_id: int, verb: Enums.VerbType,
 		_seconds_taken: float) -> void:
-	if NetworkSession.is_local():
-		return
 	for subject: Node in local_subjects:
 		if subject.get_multiplayer_authority() == player_id:
 			subject.call("set_character_identity", verb)

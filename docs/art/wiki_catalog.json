@@ -74,12 +74,12 @@
         {
           "id": "shared_subject",
           "title": "Shared Subject",
-          "evidence": "Context Reference",
+          "evidence": "Integrated Production",
           "sheet": "docs/art/subjects/shared_subject/references/subject_neutral_production_turnaround.png",
           "thumb": "docs/art/subjects/shared_subject/references/subject_neutral_production_turnaround.png",
-          "glb": null,
+          "glb": "assets/exports/subjects/shared_subject/droplet.glb",
           "detail_page": "shared-subject",
-          "blurb": "Neutral production turnaround (batch 1) + prior Verb-colour turnarounds and meshy_inputs. No concept GLB.",
+          "blurb": "Playable jelly droplet with an ivory laboratory coat and substrate in the claimed Verb’s colour.",
           "map_row": "Shared Subject"
         },
         {
@@ -96,18 +96,18 @@
         {
           "id": "subject_verb_effects",
           "title": "Subject Verb Effects",
-          "evidence": "Greybox Contract",
+          "evidence": "Integrated Production",
           "sheet": "docs/art/reference_sheets/actors/subject_verb_effects.png",
           "thumb": "docs/art/reference_sheets/actors/subject_verb_effects.png",
           "glb": null,
           "detail_page": null,
-          "blurb": "Nine Verb treatments on a neutral Subject.",
+          "blurb": "Nine body performances with matching animated sprites.",
           "map_row": "Subject Verb Effects"
         },
         {
           "id": "subject_physical_states",
           "title": "Subject physical states",
-          "evidence": "Greybox Contract",
+          "evidence": "Integrated Production",
           "sheet": "docs/art/reference_sheets/actors/subject_physical_states.png",
           "thumb": "docs/art/reference_sheets/actors/subject_physical_states.png",
           "glb": null,

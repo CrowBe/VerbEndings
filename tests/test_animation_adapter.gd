@@ -11,12 +11,27 @@ func _ready() -> void:
 
 
 func _run() -> void:
+	get_tree().get_multiplayer().multiplayer_peer = OfflineMultiplayerPeer.new()
 	var subject := PLAYER_SCENE.instantiate()
+	subject.accepts_local_input = false
+	subject.set_character_identity(Enums.VerbType.GROW)
 	get_tree().root.add_child(subject)
+	subject.set_physics_process(false)
 	var collision: CollisionShape3D = subject.get_node("CollisionShape3D")
 	var player: AnimationPlayer = subject.get_node("Visual/AnimationPlayer")
 	_expect(subject.animation_adapter.animation_player == player, "adapter is wired to the Subject animation player")
-	_expect(not subject.get_node("Visual/BlobMesh").visible, "proxy capsule mesh is hidden")
+	var model: Node3D = subject.get_node("Visual/SharedSubject/Model")
+	var other := PLAYER_SCENE.instantiate()
+	other.accepts_local_input = false
+	get_tree().root.add_child(other)
+	other.set_physics_process(false)
+	var gel := _gel_material(model)
+	var other_gel := _gel_material(other.get_node("Visual/SharedSubject/Model"))
+	_expect(gel != null and other_gel != null and gel != other_gel, "each Subject owns its jelly colour")
+	if gel and other_gel:
+		_expect(gel.get_shader_parameter("substrate") == AnimationAdapter.VERB_COLOURS[Enums.VerbType.GROW],
+				"a claim made before spawn colours the model on entry")
+		_expect(other_gel.get_shader_parameter("substrate") == Color("#f2dfbd"), "an unclaimed Subject is cream")
 	_expect(collision.shape is CapsuleShape3D and is_equal_approx(collision.shape.height, 1.2)
 			and is_equal_approx(collision.shape.radius, 0.45)
 			and collision.position.is_equal_approx(Vector3(0, 0.6, 0)), "gameplay capsule retains its dimensions and position")
@@ -25,7 +40,7 @@ func _run() -> void:
 		if player.has_animation(clip):
 			_expect(player.get_animation(clip).loop_mode == Animation.LOOP_LINEAR, "%s loops" % clip)
 	if player.has_animation(&"move"):
-		_test_move_in_place(player.get_animation(&"move"))
+		_test_move_in_place(player, model.get_parent())
 	_expect(subject.animation_adapter.play_semantic(&"idle") and player.current_animation == &"idle", "semantic idle plays")
 	subject.animation_adapter.update_locomotion(1.0, true)
 	_expect(player.current_animation == &"move", "locomotion selects move")
@@ -62,7 +77,9 @@ func _run() -> void:
 	_expect(subject.animation_adapter.get_facing_direction().is_equal_approx(Vector3.RIGHT),
 			"gameplay facing follows the presentation heading")
 
-	await _test_proxy_basic_hit(subject.animation_adapter)
+	subject.restabilise()
+	await _test_droplet_basic_hit(subject.animation_adapter)
+	await _test_proxy_basic_hit()
 	await _test_production_basic_hit_without_marker()
 	await _test_production_basic_hit_with_marker()
 
@@ -77,11 +94,25 @@ func _run() -> void:
 		Enums.VerbType.FREEZE,
 		Enums.VerbType.REWIND,
 	]:
-		subject.animation_adapter.play_verb_expression(Enums.verb_name(verb))
-		_expect(
-				subject.animation_adapter.last_semantic_clip == StringName(
-						"verb_expression_%s" % Enums.verb_name(verb).to_lower()),
-				"every Verb maps to its semantic expression clip")
+		subject.set_character_identity(verb)
+		subject.present_expression(verb, subject.global_position)
+		var key := StringName(Enums.verb_name(verb).to_lower())
+		var sprite: AnimatedSprite3D = subject.get_node("Visual/ExpressionSprite")
+		_expect(player.current_animation == StringName("verb_expression_%s" % key),
+				"%s plays its body animation" % key)
+		_expect(sprite.visible and sprite.is_playing() and sprite.animation == key
+				and sprite.sprite_frames.get_frame_count(key) == 12,
+				"%s starts its own flipbook" % key)
+		if gel and other_gel:
+			_expect(gel.get_shader_parameter("substrate") == AnimationAdapter.VERB_COLOURS[verb]
+					and other_gel.get_shader_parameter("substrate") == Color("#f2dfbd"),
+					"%s changes only the claiming Subject's substrate" % key)
+	subject.animation_adapter.update_locomotion(5.0, true)
+	_expect(player.current_animation == &"verb_expression_rewind", "movement preserves the Expression pose")
+	await get_tree().create_timer(0.65).timeout
+	_expect(player.current_animation == &"move" and not subject.get_node("Visual/ExpressionSprite").visible,
+			"the sprite finishes and the latest gait resumes")
+	other.queue_free()
 
 	var residual := RESIDUAL_SCENE.instantiate()
 	get_tree().root.add_child(residual)
@@ -114,34 +145,61 @@ func _run() -> void:
 		get_tree().quit(1)
 
 
-func _test_move_in_place(animation: Animation) -> void:
-	var track := animation.find_track(^"Armature/Skeleton3D:mixamorig_Hips", Animation.TYPE_POSITION_3D)
-	_expect(track >= 0, "move has a hip position track")
-	if track < 0:
-		return
-	var count := animation.track_get_key_count(track)
-	_expect(count >= 2, "move has hip position keys")
-	if count < 2:
-		return
-	var start: Vector3 = animation.track_get_key_value(track, 0)
-	var finish: Vector3 = animation.track_get_key_value(track, count - 1)
-	var reference := Vector2(start.x, start.z)
-	var max_drift := 0.0
-	var min_y := start.y
-	var max_y := start.y
-	for key in range(count):
-		var position: Vector3 = animation.track_get_key_value(track, key)
-		max_drift = maxf(max_drift, reference.distance_to(Vector2(position.x, position.z)))
-		min_y = minf(min_y, position.y)
-		max_y = maxf(max_y, position.y)
-	_expect(max_drift < 0.02, "move hip XZ drift stays below 2 cm (%.6f m)" % max_drift)
-	_expect(reference.distance_to(Vector2(finish.x, finish.z)) < 0.001,
-			"move hip start and end XZ match within 1 mm")
-	_expect(max_y - min_y > 0.002, "move retains vertical hip bob (%.6f m)" % (max_y - min_y))
+func _gel_material(model: Node3D) -> ShaderMaterial:
+	var body: MeshInstance3D = model.get_node("Body")
+	for surface in body.mesh.get_surface_count():
+		if body.mesh.surface_get_material(surface).resource_name == "Substrate":
+			return body.get_surface_override_material(surface) as ShaderMaterial
+	return null
 
 
-func _test_proxy_basic_hit(adapter: AnimationAdapter) -> void:
-	var fist_pivot: Node3D = adapter.visual_root.get_node("FistPivot")
+func _test_move_in_place(player: AnimationPlayer, body: Node3D) -> void:
+	var clip := player.get_animation(&"move")
+	player.play(&"move")
+	var peak := 0.0
+	var first_pose := Transform3D.IDENTITY
+	for step in range(61):
+		player.seek(clip.length * step / 60.0, true)
+		if step == 0:
+			first_pose = body.transform
+		peak = maxf(peak, body.position.y)
+		_expect(Vector2(body.position.x, body.position.z).length() < 0.001,
+				"the gait stays in place horizontally")
+	_expect(peak > 0.06, "the gait lifts the droplet off its planted foot")
+	_expect(body.transform.is_equal_approx(first_pose), "the gait returns to its opening pose")
+
+
+func _test_droplet_basic_hit(adapter: AnimationAdapter) -> void:
+	var state := {"count": 0, "reach": 0.0}
+	var arm: Node3D = adapter.visual_root.get_node("SharedSubject/Model/ArmR")
+	adapter.basic_hit_impact.connect(func() -> void:
+		state.count += 1
+		state.reach = arm.scale.y)
+	var player := adapter.animation_player
+	player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	adapter.play_basic_hit()
+	player.advance(0.0)
+	player.advance(0.10)
+	await get_tree().process_frame
+	_expect(state.count == 0, "the droplet winds up before Impact")
+	player.advance(0.03)
+	await get_tree().process_frame
+	_expect(state.count == 1 and state.reach > 3.0, "Impact occurs at full jelly-arm extension")
+	player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_IDLE
+	await get_tree().create_timer(0.4).timeout
+	_expect(state.count == 1, "the droplet punch resolves once")
+
+
+func _test_proxy_basic_hit() -> void:
+	var fixture := _create_production_adapter(0.12, [])
+	var adapter: AnimationAdapter = fixture.adapter
+	adapter.animation_player.remove_animation_library(&"")
+	var fist_pivot := Node3D.new()
+	fist_pivot.name = "FistPivot"
+	adapter.visual_root.add_child(fist_pivot)
+	var fist := MeshInstance3D.new()
+	fist.name = "FistMesh"
+	fist_pivot.add_child(fist)
 	var impact_state := {"count": 0, "fist_position_z": 0.0}
 	adapter.basic_hit_impact.connect(func() -> void:
 		impact_state.count += 1
@@ -161,6 +219,7 @@ func _test_proxy_basic_hit(adapter: AnimationAdapter) -> void:
 	await get_tree().create_timer(0.30).timeout
 	_expect(impact_state.count == 1,
 			"proxy fallback resolves exactly one Impact")
+	fixture.root.queue_free()
 
 
 func _test_production_basic_hit_without_marker() -> void:

@@ -157,8 +157,10 @@ func _ready() -> void:
 	camera.current = accepts_local_input
 	# The rig is top-level so orbiting the camera never twists the body.
 	camera_rig.top_level = true
+	animation_adapter.apply_verb_treatment(assigned_verb)
 	animation_adapter.update_locomotion(0.0, true)
 	animation_adapter.basic_hit_impact.connect(_resolve_hit)
+	critical_stability_changed.connect(animation_adapter.present_critical_stability)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -280,6 +282,7 @@ func _physics_process(delta: float) -> void:
 	if _bounce_charges > 0 and is_on_floor() and not _was_on_floor:
 		velocity.y = JUMP_VELOCITY * 1.1
 		_bounce_charges -= 1
+		animation_adapter.play_jump_start()
 	elif is_on_floor() and not _was_on_floor:
 		animation_adapter.play_land()
 	_was_on_floor = is_on_floor()
@@ -310,10 +313,22 @@ func apply_replicated_state(state: Dictionary) -> void:
 	velocity = state.get("velocity", velocity)
 	var travel := Vector3(velocity.x, 0.0, velocity.z)
 	animation_adapter.face_direction(state.get("facing", travel), 1.0)
-	animation_adapter.update_locomotion(travel.length(), state.get("grounded", is_zero_approx(velocity.y)))
-	stability = state.get("stability", stability)
+	var grounded: bool = state.get("grounded", is_zero_approx(velocity.y))
+	animation_adapter.update_locomotion(travel.length(), grounded)
+	if grounded and not _was_on_floor:
+		animation_adapter.play_land()
+	elif not grounded and _was_on_floor and velocity.y > 0:
+		animation_adapter.play_jump_start()
+	_was_on_floor = grounded
+	_set_stability(state.get("stability", stability))
 	_verb_timer = state.get("verb_cooldown", 0.0)
-	is_destabilised = state.get("destabilised", is_destabilised)
+	var collapsed: bool = state.get("destabilised", is_destabilised)
+	if collapsed != is_destabilised:
+		if collapsed:
+			animation_adapter.play_destabilise()
+		else:
+			animation_adapter.restore_locomotion()
+	is_destabilised = collapsed
 	paired_partner_id = state.get("partner_id", paired_partner_id)
 	chain_sync = state.get("chain_sync", chain_sync)
 	is_overdrive = state.get("overdrive", is_overdrive)
@@ -326,6 +341,8 @@ func apply_replicated_state(state: Dictionary) -> void:
 func set_character_identity(verb: Enums.VerbType) -> void:
 	assigned_verb = verb
 	character_name = Enums.verb_name(verb).capitalize()
+	if is_node_ready():
+		animation_adapter.apply_verb_treatment(verb)
 
 
 ## Enables canonical Overdrive without changing movement, Stability, cost,
@@ -380,6 +397,7 @@ func apply_hazard_stability_loss(amount: float, source: Node = null) -> void:
 ## NETWORK: replication boundary — server-side, at round transitions.
 func restabilise() -> void:
 	is_destabilised = false
+	animation_adapter.restore_locomotion()
 	_set_stability(BASELINE_STABILITY)
 	_clear_buffs()
 
@@ -425,6 +443,8 @@ func basic_hit() -> void:
 	_hit_timer = HIT_COOLDOWN
 	hit_performed.emit()
 	animation_adapter.play_basic_hit()
+	if NetworkSession.is_host():
+		NetworkSession.broadcast_basic_hit(get_multiplayer_authority())
 
 
 ## Impact/interaction resolution, fired by the animation at full extension.
@@ -450,7 +470,7 @@ func _resolve_hit() -> void:
 
 ## Fires this Subject's Verb move (5s cooldown). Effects are deliberately
 ## mixed — some Impacts, some buffs, some reposition — and each has its own
-## placeholder animation.
+## body motion and sprite animation.
 ## NETWORK: replication boundary — authority requests, server validates
 ## cooldown and resolves; verb_expressed replicates the animation.
 func express_verb() -> void:
@@ -533,7 +553,9 @@ func _spend_expression_cost() -> void:
 func _set_stability(value: float) -> void:
 	var previous_stability: float = stability
 	stability = clampf(value, 0.0, BASELINE_STABILITY)
-	if stability < previous_stability:
+	# Continuous atmospheric exposure gives a periodic flinch. Discrete Impacts
+	# read immediately, while the gait stays visible between smaller losses.
+	if previous_stability - stability >= 1.0 or ceili(stability / 10.0) < ceili(previous_stability / 10.0):
 		animation_adapter.play_stability_loss()
 	var was_critical := is_critical_stability
 	is_critical_stability = stability >= 1.0 and stability <= CRITICAL_STABILITY_MAX

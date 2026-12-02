@@ -92,7 +92,7 @@ The facility stays neutral enough for Subjects, Verbs, hazards, and active appar
 
 ### Verb Readability
 
-Subject identity and Verb state remain separate. Identity uses a stable suit treatment and number; Verb Effects use temporary material, silhouette, icon, and motion changes.
+The shared Subject has a curled jelly peak, glossy black eyes, short arms, broad feet and a warm ivory laboratory jacket. Its substrate is cream until Verb Selection, then carries the claimed Verb’s colour throughout the Trial. On Expression, a brief body pose and an animated silhouette around the Subject communicate the Verb from the chase camera.
 
 | Verb | Colour | Primary treatment |
 | --- | --- | --- |

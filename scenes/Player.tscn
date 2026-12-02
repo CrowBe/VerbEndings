@@ -1,24 +1,16 @@
-[gd_scene load_steps=9 format=3 uid="uid://cvbendplayer01"]
+[gd_scene load_steps=10 format=3 uid="uid://cvbendplayer01"]
 
 [ext_resource type="Script" path="res://scripts/Player.gd" id="1_player"]
 [ext_resource type="Script" path="res://scripts/presentation/AnimationAdapter.gd" id="2_adapter"]
-
-[ext_resource type="PackedScene" path="res://assets/exports/subjects/shared_subject/shared_subject_meshy6_chain_rigged.glb" id="3_subject"]
-[ext_resource type="AnimationLibrary" path="res://assets/animation/shared_subject_locomotion.tres" id="4_locomotion"]
+[ext_resource type="PackedScene" path="res://assets/exports/subjects/shared_subject/droplet.glb" id="3_subject"]
+[ext_resource type="AnimationLibrary" path="res://assets/animation/droplet_motion.tres" id="4_locomotion"]
+[ext_resource type="Script" path="res://scripts/presentation/SubjectDroplet.gd" id="5_droplet"]
+[ext_resource type="SpriteFrames" path="res://assets/animation/droplet_expressions.tres" id="6_frames"]
+[ext_resource type="Script" path="res://scripts/presentation/ExpressionSprite.gd" id="7_sprite"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_body"]
 radius = 0.45
 height = 1.2
-
-[sub_resource type="CapsuleMesh" id="CapsuleMesh_blob"]
-radius = 0.45
-height = 1.2
-
-[sub_resource type="SphereMesh" id="SphereMesh_fist"]
-radius = 0.35
-height = 0.7
-radial_segments = 24
-rings = 12
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_hitbox"]
 size = Vector3(1.4, 1.4, 1.8)
@@ -32,25 +24,26 @@ shape = SubResource("CapsuleShape3D_body")
 
 [node name="Visual" type="Node3D" parent="."]
 
-[node name="BlobMesh" type="MeshInstance3D" parent="Visual"]
-visible = false
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.6, 0)
-mesh = SubResource("CapsuleMesh_blob")
+[node name="SharedSubject" type="Node3D" parent="Visual"]
+script = ExtResource("5_droplet")
 
-[node name="SharedSubject" parent="Visual" instance=ExtResource("3_subject")]
+[node name="Model" parent="Visual/SharedSubject" instance=ExtResource("3_subject")]
+
+[node name="ExpressionSprite" type="AnimatedSprite3D" parent="Visual"]
+visible = false
+position = Vector3(0, 0.66, 0)
+billboard = 1
+cast_shadow = 0
+pixel_size = 0.014
+sprite_frames = ExtResource("6_frames")
+animation = &"burn"
+script = ExtResource("7_sprite")
 
 [node name="AnimationPlayer" type="AnimationPlayer" parent="Visual"]
 root_node = NodePath("../SharedSubject")
 libraries = {
 &"": ExtResource("4_locomotion")
 }
-
-[node name="FistPivot" type="Node3D" parent="Visual"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.15, 0.3)
-
-[node name="FistMesh" type="MeshInstance3D" parent="Visual/FistPivot"]
-visible = false
-mesh = SubResource("SphereMesh_fist")
 
 [node name="HitBox" type="Area3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1)

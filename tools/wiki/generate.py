@@ -283,8 +283,8 @@ def gen_catalog(catalog: dict) -> None:
             href = f'{a["detail_page"]}.html' if a.get("detail_page") else None
             glb_note = (
                 ""
-                if a.get("glb")
-                else '<p class="meta">No production/concept GLB in catalog yet; reference sheet only.</p>'
+                if a.get("glb") or a["evidence"] == "Integrated Production"
+                else '\n            <p class="meta">No production/concept GLB in catalog yet; reference sheet only.</p>'
             )
             img = (
                 f'<img class="sheet" src="../{esc(thumb)}" alt="{esc(a["title"])} reference" loading="lazy" />'
@@ -295,8 +295,7 @@ def gen_catalog(catalog: dict) -> None:
           <div class="body">
             <span class="badge {badge}">{esc(a["evidence"])}</span>
             <h3>{esc(a["title"])}</h3>
-            <p>{esc(a.get("blurb") or "")}</p>
-            {glb_note}
+            <p>{esc(a.get("blurb") or "")}</p>{glb_note}
           </div>"""
             if href:
                 cards.append(f'        <a class="card" href="{href}">\n{inner}\n        </a>')

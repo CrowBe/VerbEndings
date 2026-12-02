@@ -79,6 +79,8 @@ Subject and Residual scenes expose semantic animation names through an `Animatio
 | Idle | `idle` | Movement below the dead zone |
 | Move | `move` | Movement above the dead zone |
 | Jump | `jump_start` | Accepted jump input |
+| Airborne | `airborne` | Falling or between take-off and floor contact |
+| Recall | `recall` | Return through collection aperture |
 | Land | `land` | Floor contact after airtime |
 | Basic Impact | `basic_hit` | Accepted basic-hit presentation request |
 | Verb Expression | `verb_expression_<verb_name>` | Verb-Expression signal |
@@ -91,7 +93,7 @@ Alongside the clip names, the adapter owns three presentation services against t
 
 The production `basic_hit` clip may contain one call-method track key at its authored contact frame. The track targets the actor's `AnimationAdapter` relative to the `AnimationPlayer` root and calls `basic_hit_contact()` with no arguments. The adapter emits the gameplay `basic_hit_impact` signal at most once for that accepted presentation attempt. If the clip has no marker, the adapter emits the signal at the end of the clip duration. The proxy fallback emits at the fist's full extension after anticipation. Imported visual or animation descendants never call gameplay code or emit gameplay signals.
 
-The Linux playtest export uses the rigged Subject and its shared AnimationLibrary. The source idle and walk GLBs remain available for animation authoring and are excluded from the playtest package.
+The Linux playtest packages `droplet.glb`, the in-place and action clips in `assets/animation/droplet_motion.tres`, and the nine flipbooks in `droplet_expressions.tres`. The model uses separate shoulder, foot and eye pivots. Whole-body squash and stretch act on the visual root. Each Expression has twelve camera-facing cels at 22 frames per second. The editable atlas drawing is in `assets/source/vfx/draw_expression_atlas.py`.
 
 ## Import Contract
 
