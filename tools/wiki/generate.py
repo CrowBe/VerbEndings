@@ -24,6 +24,25 @@ BADGE = {
     "Uncovered": "planned",
 }
 
+SHEET_FOLDER_TITLES = {
+    "actors": "Actors",
+    "adaptive_containment": "Adaptive Containment",
+    "applied_attrition": "Applied Attrition",
+    "competitive_stress": "Competitive Stress",
+    "compound": "Compound",
+    "facility_state": "Facility state",
+    "shared": "Shared",
+}
+
+EXTRA_SHEET_TITLES = {
+    "docs/art/reference_sheets/applied_attrition/material_dispenser_states.png": "Material Dispenser states",
+}
+
+DETAIL_NAV_KEY = {
+    "shared-subject": "subject",
+    "material-dispenser": "dispenser",
+}
+
 
 def esc(s: str) -> str:
     return html.escape(s, quote=True)
@@ -82,19 +101,9 @@ def nav(prefix: str, current: str) -> str:
             ("glossary", "GLOSSARY.md", "https://github.com/CrowBe/VerbEndings/blob/main/GLOSSARY.md"),
             ("world", "WORLD_DESIGN.md", "https://github.com/CrowBe/VerbEndings/blob/main/docs/WORLD_DESIGN.md"),
             ("map", "REFERENCE_ASSET_MAP.md", "https://github.com/CrowBe/VerbEndings/blob/main/docs/art/REFERENCE_ASSET_MAP.md"),
-            ("catalog", "wiki_catalog.json", "https://github.com/CrowBe/VerbEndings/blob/main/docs/art/wiki_catalog.json"),
+            ("wcat", "wiki_catalog.json", "https://github.com/CrowBe/VerbEndings/blob/main/docs/art/wiki_catalog.json"),
         ]),
     ]
-    # fix duplicate key catalog in Sources — rename
-    items[2] = (
-        "Sources",
-        [
-            ("glossary", "GLOSSARY.md", "https://github.com/CrowBe/VerbEndings/blob/main/GLOSSARY.md"),
-            ("world", "WORLD_DESIGN.md", "https://github.com/CrowBe/VerbEndings/blob/main/docs/WORLD_DESIGN.md"),
-            ("map", "REFERENCE_ASSET_MAP.md", "https://github.com/CrowBe/VerbEndings/blob/main/docs/art/REFERENCE_ASSET_MAP.md"),
-            ("wcat", "wiki_catalog.json", "https://github.com/CrowBe/VerbEndings/blob/main/docs/art/wiki_catalog.json"),
-        ],
-    )
     parts = []
     for section, links in items:
         parts.append(f'        <div class="nav-section">{section}</div>')
@@ -104,33 +113,52 @@ def nav(prefix: str, current: str) -> str:
     return "\n".join(parts)
 
 
-def shell(title: str, prefix: str, current: str, body: str, css: str, js: str) -> str:
+def chrome_open(prefix: str, current: str) -> str:
+    return f"""{GEN_MARK}
+  <header class="topbar">
+    <button type="button" class="nav-toggle" aria-expanded="false" aria-controls="wiki-nav">Menu</button>
+    <p class="brand">VerbEndings</p>
+  </header>
+  <button type="button" class="nav-backdrop" aria-label="Close menu" tabindex="-1"></button>
+  <div class="layout">
+    <aside class="sidebar" id="wiki-nav" aria-label="Wiki navigation">
+      <div class="sidebar-header">
+        <p class="brand">VerbEndings</p>
+        <button type="button" class="nav-close" aria-label="Close menu">Close</button>
+      </div>
+      <p class="brand-sub">In-repo game wiki</p>
+      <nav class="nav" aria-label="Wiki">
+{nav(prefix, current)}
+      </nav>
+    </aside>
+    <main class="main">"""
+
+
+def shell(
+    title: str,
+    prefix: str,
+    current: str,
+    body: str,
+    css: str,
+    js: str,
+    *,
+    model_viewer: bool = False,
+) -> str:
+    mv_script = (
+        '\n  <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.0.0/model-viewer.min.js"></script>'
+        if model_viewer
+        else ""
+    )
     return f"""<!doctype html>
 <html lang="en-AU">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>{esc(title)} · VerbEndings Wiki</title>
-  <link rel="stylesheet" href="{css}" />
-  <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.0.0/model-viewer.min.js"></script>
+  <link rel="stylesheet" href="{css}" />{mv_script}
 </head>
 <body>
-{GEN_MARK}
-  <header class="topbar">
-    <button type="button" class="nav-toggle" aria-expanded="false" aria-controls="wiki-nav">Menu</button>
-    <p class="brand">VerbEndings</p>
-  </header>
-  <button type="button" class="nav-backdrop" aria-label="Close menu"></button>
-  <div class="layout">
-    <aside class="sidebar" id="wiki-nav">
-      <p class="brand">VerbEndings</p>
-      <p class="brand-sub">In-repo game wiki</p>
-      <div class="status-pill" title="Systems cyan — normal infrastructure state">Systems nominal</div>
-      <nav class="nav" aria-label="Wiki">
-{nav(prefix, current)}
-      </nav>
-    </aside>
-    <main class="main">
+{chrome_open(prefix, current)}
 {body}
     </main>
   </div>
@@ -216,7 +244,7 @@ def gen_home(catalog: dict) -> None:
     n = sum(len(s["assets"]) for s in catalog["sections"])
     body = f"""      <p class="crumb">Wiki</p>
       <h1>VerbEndings wiki</h1>
-      <p class="lede">Story, art references, and 3D concept models for VerbEndings — drawn from the project docs and asset packages.</p>
+      <p class="lede">Story, art references, and 3D concept models for VerbEndings, drawn from the project docs and asset packages.</p>
       <div class="token-strip" aria-label="Facility palette from WORLD_DESIGN.md">
         <span class="token-swatch" style="background:#F1EEE6" title="Warm off-white"></span>
         <span class="token-swatch" style="background:#C8CED1" title="Cool light grey"></span>
@@ -231,13 +259,13 @@ def gen_home(catalog: dict) -> None:
       </div>
       <h2>Start here</h2>
       <div class="card-grid">
-        <a class="card" href="story/"><div class="body"><span class="badge">Story</span><h3>Story &amp; world</h3><p>Generated from GLOSSARY and WORLD_DESIGN headings.</p></div></a>
-        <a class="card" href="assets/"><div class="body"><span class="badge source">Assets</span><h3>Full asset catalog</h3><p>{n} mapped families from wiki_catalog.json.</p></div></a>
+        <a class="card" href="story/"><div class="body"><h3>Story &amp; world</h3><p>Generated from GLOSSARY and WORLD_DESIGN headings.</p></div></a>
+        <a class="card" href="assets/"><div class="body"><h3>Full asset catalog</h3><p>{n} mapped families from wiki_catalog.json.</p></div></a>
         <a class="card" href="media/">
           <img class="sheet" src="art/intro_flux/contact_sheet.png" alt="FLUX intro contact sheet" />
           <div class="body"><span class="badge context">Context Reference</span><h3>FLUX intro</h3><p>Third-pass MP4 from docs/art/intro/flux/.</p></div>
         </a>
-        <a class="card" href="assets/sheets.html"><div class="body"><span class="badge partial">Sheets</span><h3>Reference sheets</h3><p>Gallery scanned from docs/art/reference_sheets/.</p></div></a>
+        <a class="card" href="assets/sheets.html"><div class="body"><h3>Reference sheets</h3><p>Gallery scanned from docs/art/reference_sheets/.</p></div></a>
       </div>
 """
     write(WIKI / "index.html", shell("Home", "", "home", body, "styles/wiki.css", "nav.js"))
@@ -256,7 +284,7 @@ def gen_catalog(catalog: dict) -> None:
             glb_note = (
                 ""
                 if a.get("glb")
-                else '<p class="meta">No production/concept GLB in catalog yet — reference sheet only.</p>'
+                else '<p class="meta">No production/concept GLB in catalog yet; reference sheet only.</p>'
             )
             img = (
                 f'<img class="sheet" src="../{esc(thumb)}" alt="{esc(a["title"])} reference" loading="lazy" />'
@@ -277,7 +305,6 @@ def gen_catalog(catalog: dict) -> None:
         sections_html.append(
             f"""      <section class="family-block">
         <h2>{esc(section["title"])}</h2>
-        <p class="lede">Evidence classes from <code>REFERENCE_ASSET_MAP.md</code>. Rows from <code>wiki_catalog.json</code>.</p>
         <div class="card-grid">
 {chr(10).join(cards)}
         </div>
@@ -286,6 +313,7 @@ def gen_catalog(catalog: dict) -> None:
     body = f"""      <p class="crumb"><a href="../">Wiki</a> / Assets</p>
       <h1>Asset catalog</h1>
       <p class="lede">{count} mapped families. Cards show retained reference art even when no GLB exists.</p>
+      <p class="source">Evidence classes from <code>REFERENCE_ASSET_MAP.md</code>. Rows from <code>wiki_catalog.json</code>.</p>
       <p class="callout">Generated sheets are modelling references; they do not by themselves mark an asset production-ready (<code>reference_sheets/README.md</code>).</p>
       <p><a href="sheets.html">Browse reference sheets →</a> · <a href="shared-subject.html">Shared Subject</a> · <a href="material-dispenser.html">Material Dispenser (GLB)</a></p>
 {chr(10).join(sections_html)}
@@ -293,28 +321,50 @@ def gen_catalog(catalog: dict) -> None:
     write(WIKI / "assets/index.html", shell("Asset catalog", "../", "catalog", body, "../styles/wiki.css", "../nav.js"))
 
 
+def build_sheet_title_map(catalog: dict) -> dict[str, str]:
+    titles = dict(EXTRA_SHEET_TITLES)
+    for section in catalog["sections"]:
+        for asset in section["assets"]:
+            for key in ("sheet", "thumb"):
+                path = asset.get(key)
+                if path:
+                    titles.setdefault(path, asset["title"])
+    return titles
+
+
+def format_sheet_folder(folder: str) -> str:
+    return SHEET_FOLDER_TITLES.get(folder, folder.replace("_", " ").capitalize())
+
+
+def format_sheet_title(sheets_root: str, rel: Path, title_map: dict[str, str]) -> str:
+    repo_rel = f"{sheets_root.rstrip('/')}/{rel.as_posix()}"
+    return title_map.get(repo_rel, rel.stem.replace("_", " ").capitalize())
+
+
 def gen_sheets(catalog: dict) -> None:
     root = ROOT / catalog["sheets_root"]
     files = sorted(root.rglob("*.png"))
+    title_map = build_sheet_title_map(catalog)
     by_dir: dict[str, list[Path]] = {}
     for p in files:
         rel = p.relative_to(root)
         by_dir.setdefault(rel.parts[0], []).append(rel)
     sections = []
     for folder, rels in by_dir.items():
+        folder_title = format_sheet_folder(folder)
         cards = []
         for rel in rels:
-            title = rel.stem.replace("_", " ")
+            title = format_sheet_title(catalog["sheets_root"], rel, title_map)
             src = f"../art/reference_sheets/{rel.as_posix()}"
             cards.append(
                 f"""        <a class="card" href="{src}" target="_blank" rel="noopener">
           <img class="sheet" src="{src}" alt="{esc(title)}" loading="lazy" />
-          <div class="body"><span class="badge partial">{esc(folder)}</span><h3>{esc(title)}</h3></div>
+          <div class="body"><h3>{esc(title)}</h3></div>
         </a>"""
             )
         sections.append(
             f"""      <section class="family-block">
-        <h2>{esc(folder.replace('_', ' '))}</h2>
+        <h2>{esc(folder_title)}</h2>
         <div class="card-grid">
 {chr(10).join(cards)}
         </div>
@@ -349,14 +399,14 @@ def gen_media(catalog: dict) -> None:
     body = f"""      <p class="crumb"><a href="../">Wiki</a> / FLUX intro</p>
       <h1>{esc(media["title"])}</h1>
       <p class="lede">Context Reference clip retained at <code>{esc(media["path"])}</code>. Not a runtime asset.</p>
-      <p class="callout"><span class="badge context">{esc(media["evidence"])}</span> Compound mass, elevated Researcher context, Semantic Engine machinery, and synchronised audio. Dark detail density, adjacent coloured outlets, and permanently Verb-coloured Subjects are not canonical — see <code>WORLD_DESIGN.md</code>.</p>
+      <p class="callout"><span class="badge context">{esc(media["evidence"])}</span> Compound mass, elevated Researcher context, Semantic Engine machinery, and synchronised audio. Dark detail density, adjacent coloured outlets, and permanently Verb-coloured Subjects are not canonical; see <code>WORLD_DESIGN.md</code>.</p>
       <h2>Clip</h2>
       <video class="media-player" controls preload="metadata" poster="../{esc(poster)}">
         <source src="../{esc(video)}" type="video/mp4" />
       </video>
       <p class="source">Disposition: <code>{esc(media["readme"])}</code></p>
       <h2>Contact sheet</h2>
-      <p><img src="../{esc(poster)}" alt="FLUX intro contact sheet" style="max-width:100%;border-radius:8px;border:1px solid var(--border)" loading="lazy" /></p>
+      <p><img class="media-sheet" src="../{esc(poster)}" alt="FLUX intro contact sheet" loading="lazy" /></p>
       <h2>Sample frames</h2>
       <div class="frame-row">
 {chr(10).join(frame_html)}
@@ -389,33 +439,30 @@ def gen_story(story: dict) -> None:
 
 
 def gen_detail_stubs(catalog: dict) -> None:
-    """Refresh nav chrome on hand-authored detail pages; leave viewer markup intact if present."""
-    # Only rewrite if file exists — keep model-viewer bodies from previous spike
+    """Sync shell chrome and nav on hand-authored detail pages while preserving viewer/article markup."""
     for a in (x for s in catalog["sections"] for x in s["assets"]):
-        if not a.get("detail_page"):
+        slug = a.get("detail_page")
+        if not slug:
             continue
-        path = WIKI / "assets" / f'{a["detail_page"]}.html'
+        path = WIKI / "assets" / f"{slug}.html"
         if not path.exists():
             continue
         text = path.read_text(encoding="utf-8")
-        if GEN_MARK not in text:
-            # mark as hybrid: body hand-tuned, but ensure comment present once
-            text = text.replace("<body>", f"<body>\n{GEN_MARK}\n", 1)
-        # ensure topbar chrome
-        if 'class="topbar"' not in text:
-            chrome = """  <header class="topbar">
-    <button type="button" class="nav-toggle" aria-expanded="false" aria-controls="wiki-nav">Menu</button>
-    <p class="brand">VerbEndings</p>
-  </header>
-  <button type="button" class="nav-backdrop" aria-label="Close menu"></button>
-"""
-            text = text.replace("<body>\n", "<body>\n" + chrome, 1)
-        if 'id="wiki-nav"' not in text:
-            text = text.replace('<aside class="sidebar">', '<aside class="sidebar" id="wiki-nav">', 1)
-        if "nav.js" not in text:
-            text = text.replace("</body>", '  <script src="../nav.js" defer></script>\n</body>')
-        path.write_text(text, encoding="utf-8")
-        print("touched", path.relative_to(ROOT))
+        nav_key = DETAIL_NAV_KEY.get(slug, slug)
+        replacement = f"<body>\n{chrome_open('../', nav_key)}"
+        updated, count = re.subn(
+            r"<body>.*?<main class=\"main\">",
+            lambda _m: replacement,
+            text,
+            count=1,
+            flags=re.DOTALL,
+        )
+        if count == 0:
+            raise SystemExit(f"expected <body>...<main class=\"main\"> in {path}")
+        if "nav.js" not in updated:
+            updated = updated.replace("</body>", '  <script src="../nav.js" defer></script>\n</body>')
+        path.write_text(updated, encoding="utf-8")
+        print("synced", path.relative_to(ROOT))
 
 
 def main() -> int:

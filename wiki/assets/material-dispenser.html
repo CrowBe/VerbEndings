@@ -9,33 +9,33 @@
 </head>
 <body>
 <!-- generated: tools/wiki/generate.py — edit sources, not this file -->
-
-    <header class="topbar">
+  <header class="topbar">
     <button type="button" class="nav-toggle" aria-expanded="false" aria-controls="wiki-nav">Menu</button>
     <p class="brand">VerbEndings</p>
   </header>
-  <button type="button" class="nav-backdrop" aria-label="Close menu"></button>
-<div class="layout">
-    <aside class="sidebar" id="wiki-nav">
-      <p class="brand">VerbEndings</p>
+  <button type="button" class="nav-backdrop" aria-label="Close menu" tabindex="-1"></button>
+  <div class="layout">
+    <aside class="sidebar" id="wiki-nav" aria-label="Wiki navigation">
+      <div class="sidebar-header">
+        <p class="brand">VerbEndings</p>
+        <button type="button" class="nav-close" aria-label="Close menu">Close</button>
+      </div>
       <p class="brand-sub">In-repo game wiki</p>
-      <div class="status-pill" title="Systems cyan — normal infrastructure state">Systems nominal</div>
-            <nav class="nav" aria-label="Wiki">
+      <nav class="nav" aria-label="Wiki">
         <div class="nav-section">Overview</div>
-        <a href="../" >Home</a>
-        <a href="../story/" >Story &amp; world</a>
-        <a href="../media/" >FLUX intro</a>
+        <a href=".././">Home</a>
+        <a href="../story/">Story &amp; world</a>
+        <a href="../media/">FLUX intro</a>
         <div class="nav-section">Assets</div>
-        <a href="./" >Catalog</a>
-        <a href="sheets.html" >Reference sheets</a>
-        <a href="shared-subject.html" >Shared Subject</a>
-        <a href="material-dispenser.html" aria-current="page">Material Dispenser</a>
+        <a href="../assets/">Catalog</a>
+        <a href="../assets/sheets.html">Reference sheets</a>
+        <a href="../assets/shared-subject.html">Shared Subject</a>
+        <a href="../assets/material-dispenser.html" aria-current="page">Material Dispenser</a>
         <div class="nav-section">Sources</div>
         <a href="https://github.com/CrowBe/VerbEndings/blob/main/GLOSSARY.md">GLOSSARY.md</a>
         <a href="https://github.com/CrowBe/VerbEndings/blob/main/docs/WORLD_DESIGN.md">WORLD_DESIGN.md</a>
         <a href="https://github.com/CrowBe/VerbEndings/blob/main/docs/art/REFERENCE_ASSET_MAP.md">REFERENCE_ASSET_MAP.md</a>
-        <a href="https://github.com/CrowBe/VerbEndings/tree/main/docs/art/reference_sheets">reference_sheets/</a>
-        <a href="https://github.com/CrowBe/VerbEndings/tree/main/docs/art/intro/flux">intro/flux/</a>
+        <a href="https://github.com/CrowBe/VerbEndings/blob/main/docs/art/wiki_catalog.json">wiki_catalog.json</a>
       </nav>
     </aside>
     <main class="main">
@@ -57,12 +57,16 @@
         ></model-viewer>
       </div>
 
-      <table class="meta-table">
-        <tr><th>Disposition</th><td>Integrated Production (runtime export)</td></tr>
-        <tr><th>GLB</th><td><code class="path">assets/exports/props/material_dispenser.glb</code></td></tr>
-        <tr><th>Brief</th><td><code class="path">docs/art/material_dispenser/BRIEF.md</code></td></tr>
-        <tr><th>Greybox</th><td>1.6 m diameter × 2.0 m high; DispenseSocket at (0, 0.4, 1.1)</td></tr>
-      </table>
+      <div class="table-wrapper" tabindex="0" role="region" aria-label="Asset metadata">
+        <table class="meta-table">
+          <tbody>
+            <tr><th scope="row">Disposition</th><td>Integrated Production (runtime export)</td></tr>
+            <tr><th scope="row">GLB</th><td><code class="path">assets/exports/props/material_dispenser.glb</code></td></tr>
+            <tr><th scope="row">Brief</th><td><code class="path">docs/art/material_dispenser/BRIEF.md</code></td></tr>
+            <tr><th scope="row">Greybox</th><td>1.6 m diameter × 2.0 m high; DispenseSocket at (0, 0.4, 1.1)</td></tr>
+          </tbody>
+        </table>
+      </div>
 
       <h2>Canon (from comparison brief)</h2>
       <p class="source">Source: <code>docs/art/material_dispenser_comparison/BRIEF.md</code></p>
@@ -73,9 +77,9 @@
 
       <h2>Generated state sheet</h2>
       <p class="lede">Candidate shutter/power-state guidance from <code>reference_sheets/applied_attrition/material_dispenser_states.png</code>. Base form remains Integrated Production; states are not yet production evidence.</p>
-      <p><img class="sheet" src="../art/reference_sheets/applied_attrition/material_dispenser_states.png" alt="Material Dispenser states sheet" style="max-width:100%;border-radius:8px;border:1px solid var(--border)" loading="lazy" /></p>
+      <p><img class="sheet media-sheet" src="../art/reference_sheets/applied_attrition/material_dispenser_states.png" alt="Material Dispenser states sheet" loading="lazy" /></p>
       <h2>Approved turnaround (comparison package)</h2>
-      <p><img class="sheet" src="../art/material_dispenser_approved/turnaround_approved.png" alt="Approved Material Dispenser turnaround" style="max-width:100%;border-radius:8px;border:1px solid var(--border)" loading="lazy" /></p>
+      <p><img class="sheet media-sheet" src="../art/material_dispenser_approved/turnaround_approved.png" alt="Approved Material Dispenser turnaround" loading="lazy" /></p>
 
     </main>
   </div>
