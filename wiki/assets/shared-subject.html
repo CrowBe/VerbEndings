@@ -8,27 +8,28 @@
 </head>
 <body>
 <!-- generated: tools/wiki/generate.py — edit sources, not this file -->
-
   <header class="topbar">
     <button type="button" class="nav-toggle" aria-expanded="false" aria-controls="wiki-nav">Menu</button>
     <p class="brand">VerbEndings</p>
   </header>
-  <button type="button" class="nav-backdrop" aria-label="Close menu"></button>
-<div class="layout">
-    <aside class="sidebar" id="wiki-nav">
-      <p class="brand">VerbEndings</p>
+  <button type="button" class="nav-backdrop" aria-label="Close menu" tabindex="-1"></button>
+  <div class="layout">
+    <aside class="sidebar" id="wiki-nav" aria-label="Wiki navigation">
+      <div class="sidebar-header">
+        <p class="brand">VerbEndings</p>
+        <button type="button" class="nav-close" aria-label="Close menu">Close</button>
+      </div>
       <p class="brand-sub">In-repo game wiki</p>
-      <div class="status-pill" title="Systems cyan — normal infrastructure state">Systems nominal</div>
-            <nav class="nav" aria-label="Wiki">
+      <nav class="nav" aria-label="Wiki">
         <div class="nav-section">Overview</div>
-        <a href="../" >Home</a>
-        <a href="../story/" >Story &amp; world</a>
-        <a href="../media/" >FLUX intro</a>
+        <a href=".././">Home</a>
+        <a href="../story/">Story &amp; world</a>
+        <a href="../media/">FLUX intro</a>
         <div class="nav-section">Assets</div>
-        <a href="./" >Catalog</a>
-        <a href="sheets.html" >Reference sheets</a>
-        <a href="shared-subject.html" aria-current="page">Shared Subject</a>
-        <a href="material-dispenser.html" >Material Dispenser</a>
+        <a href="../assets/">Catalog</a>
+        <a href="../assets/sheets.html">Reference sheets</a>
+        <a href="../assets/shared-subject.html" aria-current="page">Shared Subject</a>
+        <a href="../assets/material-dispenser.html">Material Dispenser</a>
         <div class="nav-section">Sources</div>
         <a href="https://github.com/CrowBe/VerbEndings/blob/main/GLOSSARY.md">GLOSSARY.md</a>
         <a href="https://github.com/CrowBe/VerbEndings/blob/main/docs/WORLD_DESIGN.md">WORLD_DESIGN.md</a>
@@ -43,12 +44,16 @@
       <p class="lede">Common playable anatomy. Neutral production turnaround (batch 1) plus Verb-colour lineage turnarounds. Wrong-design Meshy concept GLBs pruned.</p>
       <p class="callout"><span class="badge context">Context Reference</span> Written brief overrides generated markings (SAD SHIELD text, Verb colour, barcodes). No concept GLB until a new approved Meshy run.</p>
 
-      <table class="meta-table">
-        <tr><th>Disposition</th><td>Context Reference (2D turnarounds + crops)</td></tr>
-        <tr><th>GLB</th><td>None — concept meshes pruned 2026-10-23</td></tr>
-        <tr><th>Brief</th><td><code class="path">docs/art/subjects/shared_subject/BRIEF.md</code></td></tr>
-        <tr><th>Provenance</th><td><code class="path">docs/art/subjects/shared_subject/PROVENANCE.md</code></td></tr>
-      </table>
+      <div class="table-wrapper" tabindex="0" role="region" aria-label="Asset metadata">
+        <table class="meta-table">
+          <tbody>
+            <tr><th scope="row">Disposition</th><td>Context Reference (2D turnarounds + crops)</td></tr>
+            <tr><th scope="row">GLB</th><td>None (concept meshes pruned 2026-10-23)</td></tr>
+            <tr><th scope="row">Brief</th><td><code class="path">docs/art/subjects/shared_subject/BRIEF.md</code></td></tr>
+            <tr><th scope="row">Provenance</th><td><code class="path">docs/art/subjects/shared_subject/PROVENANCE.md</code></td></tr>
+          </tbody>
+        </table>
+      </div>
 
       <h2>Canon (from brief)</h2>
       <p class="source">Source: <code>docs/art/subjects/shared_subject/BRIEF.md</code></p>
@@ -80,7 +85,7 @@
         <div class="card"><img class="sheet" src="../art/shared_subject_references/subject_group_dispense_reference.png" alt="Group dispense reference" loading="lazy" /><div class="body"><h3>Group dispense</h3></div></div>
       </div>
       <h2>Related generated sheets</h2>
-      <p><a href="sheets.html">Subject identity / Verb effects / physical states</a> in the actors suite — candidate inputs only.</p>
+      <p><a href="sheets.html">Subject identity / Verb effects / physical states</a> in the actors suite (candidate inputs only).</p>
 
     </main>
   </div>

@@ -5,7 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Story &amp; world · VerbEndings Wiki</title>
   <link rel="stylesheet" href="../styles/wiki.css" />
-  <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.0.0/model-viewer.min.js"></script>
 </head>
 <body>
 <!-- generated: tools/wiki/generate.py — edit sources, not this file -->
@@ -13,12 +12,14 @@
     <button type="button" class="nav-toggle" aria-expanded="false" aria-controls="wiki-nav">Menu</button>
     <p class="brand">VerbEndings</p>
   </header>
-  <button type="button" class="nav-backdrop" aria-label="Close menu"></button>
+  <button type="button" class="nav-backdrop" aria-label="Close menu" tabindex="-1"></button>
   <div class="layout">
-    <aside class="sidebar" id="wiki-nav">
-      <p class="brand">VerbEndings</p>
+    <aside class="sidebar" id="wiki-nav" aria-label="Wiki navigation">
+      <div class="sidebar-header">
+        <p class="brand">VerbEndings</p>
+        <button type="button" class="nav-close" aria-label="Close menu">Close</button>
+      </div>
       <p class="brand-sub">In-repo game wiki</p>
-      <div class="status-pill" title="Systems cyan — normal infrastructure state">Systems nominal</div>
       <nav class="nav" aria-label="Wiki">
         <div class="nav-section">Overview</div>
         <a href=".././">Home</a>
