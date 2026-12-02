@@ -5,6 +5,17 @@ extends Node3D
 const KIT_PIECE_SCENE: PackedScene = preload(
 		"res://scenes/environment/EnvironmentKitPiece.tscn")
 const SPECIMEN_COLUMN_SCENE := preload("res://scenes/environment/SpecimenColumn.tscn")
+const IMPACT_BUFFER := preload("res://assets/materials/facility/impact_buffer.tres")
+const LABORATORY_SIGN := preload("res://scenes/environment/LaboratorySign.tscn")
+const ARMATURE_MAST := preload("res://assets/exports/kit/armature_mast.glb")
+const METERING_HEAD := preload("res://assets/exports/kit/metering_head.glb")
+const TRANSFER_TRUSS := preload("res://assets/exports/kit/transfer_truss.glb")
+const MEASUREMENT_PYLON := preload("res://assets/exports/kit/measurement_pylon.glb")
+const PRESSURE_SHELL := preload("res://assets/exports/kit/pressure_shell_sector.glb")
+const ROUTE_SHUTTER := preload("res://assets/exports/kit/route_shutter.glb")
+const SPECIMEN_EXHAUST := preload("res://assets/exports/kit/specimen_exhaust.glb")
+const TEST_FLOOR_FINISH := preload("res://assets/materials/facility/test_floor.tres")
+const LANDING_PAD_SHADER := preload("res://assets/materials/facility/landing_pad.gdshader")
 const CONTAINMENT_TOOL_SCENE: PackedScene = preload(
 		"res://scenes/environment/ContainmentTool.tscn")
 
@@ -600,8 +611,9 @@ func _build_laboratories() -> void:
 				"target_node_path", sightline.get_path_to(sightline_target))
 		_add_piece(laboratory, &"TestFloor", EnvironmentKitPiece.Kind.FLOOR_BAY,
 				Vector3(TEST_FLOOR_SPAN_M, 0.5, TEST_FLOOR_SPAN_M),
-				Vector3(0.0, -0.5, 0.0), 0.0, COLOUR_FLOOR)
+				Vector3(0.0, -0.5, 0.0), 0.0, COLOUR_FLOOR).apply_finish(TEST_FLOOR_FINISH)
 		_build_lab_edges(laboratory)
+		_build_lab_signs(laboratory, laboratory_id)
 		_build_landing_strategies(laboratory)
 		_build_laboratory_transit(laboratory)
 		_build_lab_apparatus(laboratory_id, laboratory)
@@ -705,9 +717,10 @@ func _build_lab_edges(laboratory: Node3D) -> void:
 		{"name": &"InnerWallEast", "size": Vector3(24.0, 8.0, 1.0),
 				"position": Vector3(14.0, 0.0, 26.0), "rotation": 0.0},
 	]:
-		_add_piece(laboratory, edge_data.name, EnvironmentKitPiece.Kind.WALL_BAY,
+		var wall := _add_piece(laboratory, edge_data.name, EnvironmentKitPiece.Kind.WALL_BAY,
 				edge_data.size, edge_data.position, edge_data.rotation,
 				COLOUR_PANEL)
+		LaboratoryCladding.fit_wall(wall)
 	var connections: Node3D = laboratory.get_node("Connections")
 	_add_piece(connections, &"CoreDoorFrame4m",
 			EnvironmentKitPiece.Kind.DOOR_FRAME_4M,
@@ -726,17 +739,32 @@ func _build_lab_edges(laboratory: Node3D) -> void:
 	_add_piece(connections, &"CoreShutter4m",
 			EnvironmentKitPiece.Kind.SHUTTER_4M,
 			Vector3(DOOR_CLEAR_WIDTH_M, DOOR_CLEAR_HEIGHT_M, 0.5),
-			Vector3(-8.0, 0.0, 25.5), 0.0, COLOUR_HEAVY)
+			Vector3(-8.0, 0.0, 25.5), 0.0, COLOUR_HEAVY).fit_model(ROUTE_SHUTTER)
 	_add_piece(connections, &"PerimeterShutter4m",
 			EnvironmentKitPiece.Kind.SHUTTER_4M,
 			Vector3(DOOR_CLEAR_WIDTH_M, DOOR_CLEAR_HEIGHT_M, 0.5),
-			Vector3(8.0, 0.0, -25.5), 0.0, COLOUR_HEAVY)
+			Vector3(8.0, 0.0, -25.5), 0.0, COLOUR_HEAVY).fit_model(ROUTE_SHUTTER)
 	for side: float in [-1.0, 1.0]:
 		_add_piece(connections, &"SeparatorShutter4m",
 				EnvironmentKitPiece.Kind.SHUTTER_4M,
 				Vector3(DOOR_CLEAR_WIDTH_M, DOOR_CLEAR_HEIGHT_M, 0.5),
 				Vector3(side * 25.5, 0.0, 0.0), PI * 0.5,
-				COLOUR_HEAVY)
+				COLOUR_HEAVY).fit_model(ROUTE_SHUTTER)
+
+
+func _build_lab_signs(laboratory: Node3D, laboratory_id: StringName) -> void:
+	var words := String(laboratory_id).to_snake_case().to_upper().split("_")
+	var number := "%02d" % (LABORATORY_IDS.find(laboratory_id) + 1)
+	for mount: Transform3D in [
+		Transform3D(Basis.IDENTITY, Vector3(-10.0, 5.15, -24.95)),
+		Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(-24.95, 5.15, 13.0)),
+	]:
+		var sign := LABORATORY_SIGN.instantiate() as MeshInstance3D
+		sign.transform = mount
+		sign.get_node("Index").text = number
+		sign.get_node("Qualifier").text = words[0]
+		sign.get_node("Name").text = words[1]
+		laboratory.add_child(sign, true)
 
 
 func _build_landing_strategies(laboratory: Node3D) -> void:
@@ -749,7 +777,8 @@ func _build_landing_strategies(laboratory: Node3D) -> void:
 		{"name": &"ServiceAccess", "position": Vector3(0.0, 0.0, 17.0),
 				"trade_off": &"route_choice_delayed_objective"},
 	]
-	for strategy: Dictionary in strategies:
+	for index in strategies.size():
+		var strategy: Dictionary = strategies[index]
 		var area := Marker3D.new()
 		area.name = strategy.name
 		area.position = strategy.position
@@ -758,8 +787,11 @@ func _build_landing_strategies(laboratory: Node3D) -> void:
 		area.set_meta("route_width_m", MAIN_PATH_WIDTH_M)
 		area.set_meta("exit_options", 2)
 		landing_areas.add_child(area)
+		var finish := ShaderMaterial.new()
+		finish.shader = LANDING_PAD_SHADER
+		finish.set_shader_parameter(&"strategy", index)
 		_add_piece(area, &"LandingPad", EnvironmentKitPiece.Kind.PANEL,
-				Vector3(8.0, 0.1, 8.0), Vector3.ZERO, 0.0, COLOUR_CUE, false)
+				Vector3(8.0, 0.1, 8.0), Vector3.ZERO, 0.0, COLOUR_CUE, false).apply_finish(finish)
 
 
 func _build_laboratory_transit(laboratory: Node3D) -> void:
@@ -814,14 +846,14 @@ func _build_lab_apparatus(
 	if laboratory_id == &"AppliedAttrition":
 		_add_piece(apparatus, &"ArmatureSupport",
 				EnvironmentKitPiece.Kind.COLUMN, Vector3(5.0, 12.0, 5.0),
-				Vector3(0.0, 5.5, 0.0), 0.0, COLOUR_HEAVY)
+				Vector3(0.0, 5.5, 0.0), 0.0, COLOUR_HEAVY).fit_model(ARMATURE_MAST)
 		_add_piece(apparatus, &"MaterialDispenser",
 				EnvironmentKitPiece.Kind.PANEL, Vector3(12.0, 2.0, 6.0),
-				Vector3(0.0, 11.0, 0.0), 0.0, COLOUR_CUE)
+				Vector3(0.0, 11.0, 0.0), 0.0, COLOUR_CUE).fit_model(METERING_HEAD)
 		_add_piece(apparatus, &"DispensingTruss",
 				EnvironmentKitPiece.Kind.TRUSS, Vector3(4.0, 1.0, 22.0),
 				Vector3(0.0, 14.0, -5.0),
-				0.0, COLOUR_STRUCTURE)
+				0.0, COLOUR_STRUCTURE).fit_model(TRANSFER_TRUSS)
 	elif laboratory_id == &"CompetitiveStress":
 		for segment: Dictionary in [
 			{"position": Vector3(0.0, 0.0, -10.0),
@@ -835,14 +867,14 @@ func _build_lab_apparatus(
 		]:
 			_add_piece(apparatus, &"CrucibleBarrier",
 					EnvironmentKitPiece.Kind.DECK_RAIL, segment.size,
-					segment.position, 0.0, COLOUR_HEAVY)
+					segment.position, 0.0, COLOUR_HEAVY).apply_finish(IMPACT_BUFFER)
 		for pylon_position: Vector3 in [
 			Vector3(-13.0, 0.0, -13.0), Vector3(13.0, 0.0, -13.0),
 			Vector3(-13.0, 0.0, 13.0), Vector3(13.0, 0.0, 13.0),
 		]:
 			_add_piece(apparatus, &"MeasurementPylon",
 					EnvironmentKitPiece.Kind.COLUMN, Vector3(1.5, 7.0, 1.5),
-					pylon_position, 0.0, COLOUR_CUE)
+					pylon_position, 0.0, COLOUR_CUE).fit_model(MEASUREMENT_PYLON)
 	else:
 		apparatus.add_child(SPECIMEN_COLUMN_SCENE.instantiate())
 		for vent_index: int in 4:
@@ -850,7 +882,7 @@ func _build_lab_apparatus(
 			_add_piece(apparatus, &"SpecimenVent",
 					EnvironmentKitPiece.Kind.VENT, Vector3(4.0, 3.0, 2.0),
 					Vector3(sin(angle) * 12.0, 0.0, -cos(angle) * 12.0),
-					angle, COLOUR_CUE)
+					angle, COLOUR_STRUCTURE).fit_model(SPECIMEN_EXHAUST)
 
 
 func _build_adaptive_containment_infrastructure(laboratory: Node3D) -> void:
@@ -997,11 +1029,7 @@ func _add_containment_tool(
 		_add_piece(tool, &"BaitBeacon", EnvironmentKitPiece.Kind.COLUMN,
 				Vector3(0.7, 4.5, 0.7), Vector3(0.0, 1.2, 0.0), 0.0,
 				COLOUR_CUE, false)
-	elif effect_id == ContainmentTool.EFFECT_SHUTTER:
-		_add_piece(tool, &"ShutterControlArch", EnvironmentKitPiece.Kind.TRUSS,
-				Vector3(3.5, 3.0, 0.5), Vector3(0.0, 0.0, 0.8), 0.0,
-				COLOUR_DANGER, false)
-	else:
+	elif effect_id == ContainmentTool.EFFECT_POWER:
 		_add_piece(tool, &"PowerNodeCoil", EnvironmentKitPiece.Kind.COLUMN,
 				Vector3(1.4, 3.5, 1.4), Vector3(0.0, 1.2, 0.0), 0.0,
 				COLOUR_SYSTEM, false)
@@ -1114,12 +1142,9 @@ func _build_dome_shell() -> void:
 	shell.set_meta("radial_module_degrees", RADIAL_MODULE_DEGREES)
 	for index: int in 12:
 		var angle: float = deg_to_rad(index * RADIAL_MODULE_DEGREES)
-		var bay: EnvironmentKitPiece = _add_piece(
-				shell, &"DomeShellBay", EnvironmentKitPiece.Kind.DOME_SHELL_BAY,
-				Vector3(4.0, 1.0, 82.0),
-				Vector3(sin(angle) * 38.0, 18.0, -cos(angle) * 38.0),
-				angle, COLOUR_STRUCTURE, false)
-		bay.rotation.x = deg_to_rad(-25.0)
+		_add_piece(shell, &"DomeShellBay", EnvironmentKitPiece.Kind.DOME_SHELL_BAY,
+				EnvironmentKitPiece.model_mesh(PRESSURE_SHELL).get_aabb().size, Vector3.ZERO, angle,
+				COLOUR_STRUCTURE, false).fit_model(PRESSURE_SHELL)
 	_add_piece(shell, &"ApexServiceRing", EnvironmentKitPiece.Kind.TRUSS,
 			Vector3(20.0, 2.0, 20.0), Vector3(0.0, 40.0, 0.0), 0.0,
 			COLOUR_HEAVY, false)

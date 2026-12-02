@@ -6,6 +6,8 @@ extends StaticBody3D
 ## while PVERound owns their effect on the current encounter. The Compound
 ## owns placement and presentation so the tools persist with the Laboratory.
 
+const SHUTTER_INTERLOCK := preload("res://assets/exports/kit/shutter_interlock.glb")
+
 signal activated(tool: ContainmentTool)
 signal active_state_changed(tool: ContainmentTool, active: bool)
 
@@ -31,6 +33,13 @@ func _enter_tree() -> void:
 
 
 func _ready() -> void:
+	if effect_id == EFFECT_SHUTTER:
+		$Base.hide()
+		$ControlPanel.hide()
+		var interlock := SHUTTER_INTERLOCK.instantiate()
+		interlock.name = "Interlock"
+		add_child(interlock)
+		active_cue.position = Vector3(0.0, 1.52, 0.57)
 	_update_presentation()
 
 

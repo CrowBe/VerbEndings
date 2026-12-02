@@ -112,6 +112,9 @@ func apply_verb_treatment(verb: Enums.VerbType) -> void:
 	var treatment_mesh: MeshInstance3D = visual_root.get_node_or_null("VerbTreatment")
 	if treatment_mesh == null:
 		return
+	if verb == Enums.VerbType.NONE:
+		treatment_mesh.hide()
+		return
 	var colours: Dictionary = {
 		Enums.VerbType.BURN: Color("#ff6a3d"),
 		Enums.VerbType.SHIELD: Color("#35bceb"),
@@ -136,6 +139,9 @@ func apply_adverb_treatment(adverb: int) -> void:
 		return
 	var overlay_mesh: MeshInstance3D = visual_root.get_node_or_null("AdverbOverlay")
 	if overlay_mesh == null:
+		return
+	if adverb == 0:
+		overlay_mesh.hide()
 		return
 	var overlay := StandardMaterial3D.new()
 	overlay.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA

@@ -1,0 +1,55 @@
+[gd_scene load_steps=6 format=3]
+
+[sub_resource type="StandardMaterial3D" id="Enamel"]
+albedo_color = Color(0.133, 0.196, 0.212, 1)
+metallic = 0.24
+roughness = 0.55
+
+[sub_resource type="BoxMesh" id="Backplate"]
+material = SubResource("Enamel")
+size = Vector3(8.8, 1.95, 0.14)
+
+[sub_resource type="StandardMaterial3D" id="Ivory"]
+albedo_color = Color(0.88, 0.87, 0.8, 1)
+roughness = 0.53
+
+[sub_resource type="BoxMesh" id="Divider"]
+material = SubResource("Ivory")
+size = Vector3(0.035, 1.26, 0.03)
+
+[sub_resource type="FontVariation" id="Heavy"]
+variation_embolden = 0.5
+
+[node name="LaboratorySign" type="MeshInstance3D"]
+cast_shadow = 0
+mesh = SubResource("Backplate")
+
+[node name="Index" type="Label3D" parent="."]
+position = Vector3(-3.19, 0, 0.09)
+font = SubResource("Heavy")
+font_size = 128
+pixel_size = 0.008
+outline_size = 0
+modulate = Color(0.89, 0.90, 0.81, 1)
+
+[node name="Divider" type="MeshInstance3D" parent="."]
+position = Vector3(-2.16, 0, 0.08)
+cast_shadow = 0
+mesh = SubResource("Divider")
+
+[node name="Qualifier" type="Label3D" parent="."]
+position = Vector3(-1.80, 0.42, 0.09)
+horizontal_alignment = 0
+font_size = 64
+pixel_size = 0.006
+outline_size = 0
+modulate = Color(0.54, 0.82, 0.80, 1)
+
+[node name="Name" type="Label3D" parent="."]
+position = Vector3(-1.83, -0.30, 0.09)
+horizontal_alignment = 0
+font = SubResource("Heavy")
+font_size = 96
+pixel_size = 0.008
+outline_size = 0
+modulate = Color(0.97, 0.95, 0.86, 1)

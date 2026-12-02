@@ -422,6 +422,9 @@ func _residual_snapshots() -> Array[Dictionary]:
 		residuals.append({
 			"name": residual.name,
 			"transform": residual.global_transform,
+			"facing": residual.animation_adapter.get_facing_direction(),
+			"speed": Vector2(residual.velocity.x, residual.velocity.z).length(),
+			"grounded": residual.is_on_floor(),
 			"visible": residual.visible,
 			"stability": residual.stability,
 			"verb": residual.verb,
@@ -497,14 +500,19 @@ func _apply_residual_snapshots(snapshots: Array) -> void:
 			residual.name = residual_name
 			parent.add_child(residual)
 		residual.global_transform = residual_state.transform
+		residual.animation_adapter.face_direction(residual_state.get("facing", Vector3.ZERO), 1.0)
+		residual.animation_adapter.update_locomotion(
+				residual_state.get("speed", 0.0), residual_state.get("grounded", true))
 		residual.visible = residual_state.get("visible", true)
 		residual.stability = residual_state.stability
-		residual.verb = residual_state.verb
-		residual.adverb = residual_state.adverb
+		if residual.verb != residual_state.verb:
+			residual.verb = residual_state.verb
+			residual.animation_adapter.apply_verb_treatment(residual.verb)
+		if residual.adverb != residual_state.adverb:
+			residual.adverb = residual_state.adverb
+			residual.animation_adapter.apply_adverb_treatment(residual.adverb)
 		residual.entry_opening_id = residual_state.get("entry_opening_id", &"")
 		residual.entry_complete = residual_state.get("entry_complete", true)
-		residual.animation_adapter.apply_verb_treatment(residual.verb)
-		residual.animation_adapter.apply_adverb_treatment(residual.adverb)
 	for residual_name: StringName in existing:
 		if residual_name not in received_names:
 			existing[residual_name].queue_free()

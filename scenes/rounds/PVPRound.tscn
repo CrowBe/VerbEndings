@@ -1,22 +1,33 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene load_steps=11 format=3]
 
 [ext_resource type="Script" path="res://scripts/rounds/PVPRound.gd" id="1_round"]
 
-[sub_resource type="CylinderMesh" id="pylon_mesh"]
-top_radius = 0.6
-bottom_radius = 0.9
-height = 5.0
+[ext_resource type="PackedScene" path="res://assets/exports/kit/measurement_pylon.glb" id="2_pylon"]
+
+[ext_resource type="Shader" path="res://assets/materials/facility/force_plate.gdshader" id="3_plate"]
+[ext_resource type="Material" path="res://assets/materials/facility/impact_buffer.tres" id="4_buffer"]
+
+[sub_resource type="ShaderMaterial" id="StrainGauge"]
+shader = ExtResource("3_plate")
+
+[sub_resource type="StandardMaterial3D" id="MeasurementPaint"]
+albedo_color = Color(0.42, 0.48, 0.48, 1)
+metallic = 0.15
+roughness = 0.64
 
 [sub_resource type="BoxMesh" id="plate_mesh"]
+material = SubResource("MeasurementPaint")
 size = Vector3(5, 0.15, 5)
 
 [sub_resource type="BoxMesh" id="shelter_mesh"]
+material = ExtResource("4_buffer")
 size = Vector3(10, 3, 2)
 
 [sub_resource type="BoxShape3D" id="shelter_shape"]
 size = Vector3(10, 3, 2)
 
 [sub_resource type="TorusMesh" id="crucible_mesh"]
+material = SubResource("MeasurementPaint")
 inner_radius = 11.5
 outer_radius = 12.0
 
@@ -29,29 +40,31 @@ mesh = SubResource("crucible_mesh")
 
 [node name="MeasurementPylons" type="Node3D" parent="."]
 
-[node name="North" type="MeshInstance3D" parent="MeasurementPylons"]
-position = Vector3(0, 2.5, -18)
-mesh = SubResource("pylon_mesh")
+[node name="North" parent="MeasurementPylons" instance=ExtResource("2_pylon")]
+position = Vector3(0, 0, -18)
+scale = Vector3(1, 0.714286, 1)
 
-[node name="East" type="MeshInstance3D" parent="MeasurementPylons"]
-position = Vector3(18, 2.5, 0)
-mesh = SubResource("pylon_mesh")
+[node name="East" parent="MeasurementPylons" instance=ExtResource("2_pylon")]
+position = Vector3(18, 0, 0)
+scale = Vector3(1, 0.714286, 1)
 
-[node name="South" type="MeshInstance3D" parent="MeasurementPylons"]
-position = Vector3(0, 2.5, 18)
-mesh = SubResource("pylon_mesh")
+[node name="South" parent="MeasurementPylons" instance=ExtResource("2_pylon")]
+position = Vector3(0, 0, 18)
+scale = Vector3(1, 0.714286, 1)
 
-[node name="West" type="MeshInstance3D" parent="MeasurementPylons"]
-position = Vector3(-18, 2.5, 0)
-mesh = SubResource("pylon_mesh")
+[node name="West" parent="MeasurementPylons" instance=ExtResource("2_pylon")]
+position = Vector3(-18, 0, 0)
+scale = Vector3(1, 0.714286, 1)
 
 [node name="ForcePlates" type="Node3D" parent="."]
 
 [node name="NorthWest" type="MeshInstance3D" parent="ForcePlates"]
+material_override = SubResource("StrainGauge")
 position = Vector3(-15, 0.1, -15)
 mesh = SubResource("plate_mesh")
 
 [node name="SouthEast" type="MeshInstance3D" parent="ForcePlates"]
+material_override = SubResource("StrainGauge")
 position = Vector3(15, 0.1, 15)
 mesh = SubResource("plate_mesh")
 

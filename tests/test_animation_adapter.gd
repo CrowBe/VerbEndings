@@ -85,6 +85,18 @@ func _run() -> void:
 
 	var residual := RESIDUAL_SCENE.instantiate()
 	get_tree().root.add_child(residual)
+	var gait: AnimationPlayer = residual.animation_adapter.animation_player
+	var body: MeshInstance3D = residual.get_node("Visual/ResidualMesh/ResidualBody")
+	residual.animation_adapter.update_locomotion(1.0, true)
+	for frame in 9:
+		gait.advance(1.0 / 60.0)
+	_expect(gait.current_animation == &"move" and body.get("blend_shapes/LeftStep") > 0.5,
+			"the moving Residual deforms its left stride on the imported body")
+	residual.animation_adapter.update_locomotion(0.0, true)
+	for frame in 51:
+		gait.advance(1.0 / 60.0)
+	_expect(gait.current_animation == &"idle" and body.get("blend_shapes/Inhale") > 0.5,
+			"the idle Residual breathes on the imported body")
 	residual.animation_adapter.set_visual_visible(false)
 	_expect(not residual.get_node("Visual").visible,
 			"Residual presentation can be hidden independently")
