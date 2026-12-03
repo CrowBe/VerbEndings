@@ -277,6 +277,7 @@ func _receive_actor_snapshot(snapshot: Dictionary) -> void:
 	_apply_subject_snapshots(snapshot.get("subjects", []))
 	_apply_residual_snapshots(snapshot.get("residuals", []))
 	_apply_containment_tool_snapshots(snapshot.get("containment_tools", []))
+	_apply_housing_snapshots(snapshot.get("material_housings", {}))
 
 
 func _on_peer_connected(peer_id: int) -> void:
@@ -393,6 +394,7 @@ func _publish_snapshot(reliable: bool) -> void:
 			"subjects": _subject_snapshots(),
 			"residuals": _residual_snapshots(),
 			"containment_tools": _containment_tool_snapshots(),
+			"material_housings": _housing_snapshots(),
 		})
 
 
@@ -407,6 +409,7 @@ func _build_snapshot() -> Dictionary:
 	snapshot["subjects"] = _subject_snapshots()
 	snapshot["residuals"] = _residual_snapshots()
 	snapshot["containment_tools"] = _containment_tool_snapshots()
+	snapshot["material_housings"] = _housing_snapshots()
 	return snapshot
 
 
@@ -448,6 +451,19 @@ func _residual_snapshots() -> Array[Dictionary]:
 	return residuals
 
 
+func _housing_snapshots() -> Dictionary:
+	var states := {}
+	for housing: BreakableMaterialHousing in get_tree().get_nodes_in_group("material_housings"):
+		states[housing.name] = housing.snapshot()
+	return states
+
+
+func _apply_housing_snapshots(states: Dictionary) -> void:
+	for housing: BreakableMaterialHousing in get_tree().get_nodes_in_group("material_housings"):
+		if states.has(housing.name):
+			housing.apply_replicated_state(states[housing.name])
+
+
 func _containment_tool_snapshots() -> Array[Dictionary]:
 	var tools: Array[Dictionary] = []
 	for tool: Node in get_tree().get_nodes_in_group("containment_tools"):
@@ -481,6 +497,7 @@ func _apply_snapshot(snapshot: Dictionary) -> void:
 			snapshot.get("winner_id", -1), trial_seed)
 	_apply_residual_snapshots(snapshot.get("residuals", []))
 	_apply_containment_tool_snapshots(snapshot.get("containment_tools", []))
+	_apply_housing_snapshots(snapshot.get("material_housings", {}))
 	roster_changed.emit(LobbyManager.lobby_players.duplicate())
 	authoritative_state_received.emit(snapshot)
 

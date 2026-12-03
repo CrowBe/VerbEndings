@@ -71,6 +71,9 @@ During the Collapse it shows the Collapse stage and the number of Subjects
 remaining instead of an Objective and timer. Result Announcements show
 Round Scores and Trial Ranking. Do not rely on terminal or console output.
 
+In Applied Attrition, two basic Impacts open a striped floor reserve. The first
+hit spreads the panels. The second releases Material on your side of the casing.
+
 ## Session Summary And Defect Reports
 
 Press F8 and choose `COPY SUMMARY` after a run. The same JSON summary is stored

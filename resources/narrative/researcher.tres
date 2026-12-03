@@ -10,12 +10,12 @@ later_pair_draft = "New Partners every Round. The Engine says attachment skews t
 experiment_brief_remarks = {
 "adaptive_containment": "There are Creatures in Adaptive Containment. Perfectly ordinary Creatures. Please don't look at them too closely. For your concentration, I mean.",
 "competitive_stress": "Competitive Stress just measures how well you hold together while everyone else tries to knock you apart. It's very friendly. We hose the crucible down afterwards.",
-"sustained_exposure": "The air in Applied Attrition is perfectly safe for observers. For Subjects it's a bit thin. The Material dispensers are up high so you'll want them more. That's science."
+"sustained_exposure": "Short of breath? The dispensers are overhead. On the floor, give a striped casing a knock. If you can see the Material through the seam, keep going."
 }
 thematic_moments = {
 "adaptive_containment": ["Well done, blobs! You contained them. Mostly. The Engine logs them as Creatures, and I'm told to say Creatures, so: Creatures.", "Between us, though, they're Residuals. Earlier Droplets, from the cohorts before yours. The ones that didn't pass and somehow slipped past Disposal.", "A few of them have picked up words of their own out there in the walls. Adverbs. Nobody issued those. Nobody is supposed to be able to.", "...I wasn't meant to say any of that, was I. Forget the word Residual. Lovely work, everyone."],
 "competitive_stress": ["That was very competitive and very stressful, which means the instruments are working beautifully.", "Someone found an identity band wedged behind the barricades. Subject number nought-something. Not one of yours, the numbering's all wrong.", "I'll pop it in the lost property drawer with the others. It's quite a full drawer. I should really ask someone about that drawer."],
-"sustained_exposure": ["You held your form! Most of you, most of the time. Top marks for clinging.", "The atmosphere is calibrated from the previous cohort's records. Their numbers stop rather suddenly, actually. I assume they finished early and went somewhere nice.", "Anyway, the dispensers are already full again. The Engine never runs short of Material. I've never asked where it comes from, and I've been told that's the correct number of times to ask."]
+"sustained_exposure": ["There's a stamp under each floor reserve. Lot six. I know that number because I wrote those labels by hand.", "Only, my labels went on the last cohort's sample trays. Funny to find them in the supply cupboard.", "I'll put in a request for fresh labels. No sense upsetting the next lot."]
 }
 collapse = "Oh dear. A tie. The Engine doesn't do ties. It's opening everything. Hold on to something, blobs, and please don't fall into anything!"
 sole_winner = "Subject %d! Top of the Programme! You'll go into the Engine's permanent records, which is the nicest thing that can happen to anyone here. Everyone else, the Engine will let you know what's next."

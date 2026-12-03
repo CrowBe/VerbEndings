@@ -30,7 +30,7 @@ This Laboratory tests how long a Subject holds its form in an unstable environme
 
 Apparatus covers momentum transfer, counterweights, trajectory, gravity, and linked machine chains, serving as the obstacle and traversal field rather than as Objectives. A swinging mass knocks a Subject off a route, a gravity funnel drags it away from a dispenser, and a turbine or counterweight platform launches or lifts it toward one. Cause, transfer, and outcome still read through geometry and motion rather than small labels, so a Subject can predict what a machine will do to it before committing.
 
-Selected hero props hold Material behind breakable housings, giving damage-focused Verbs a route to the supply. The Laboratory nonetheless favours mobility Verbs, and that bias is intentional; a Verb's usefulness is meant to vary across the three Laboratories rather than be flat in all of them.
+Two striped floor reserves hold Material behind enamel panels. A hit spreads the seams and exposes the luminous contents. The empty bed carries a Lot 06 stamp. After Recall, the Researcher recognises the number from the previous cohort’s sample trays. The Laboratory nonetheless favours mobility Verbs, and that bias is intentional; a Verb's usefulness is meant to vary across the three Laboratories rather than be flat in all of them.
 
 ### Competitive Stress Laboratory
 

@@ -148,7 +148,7 @@ var _position_history: Array[Dictionary] = []
 @onready var spring_arm: SpringArm3D = $CameraRig/SpringArm3D
 @onready var camera: Camera3D = $CameraRig/SpringArm3D/Camera3D
 @onready var animation_adapter: AnimationAdapter = $AnimationAdapter
-@onready var hit_box: Area3D = $HitBox
+@onready var hit_box: Area3D = $Visual/HitBox
 
 
 func _ready() -> void:

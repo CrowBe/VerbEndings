@@ -328,12 +328,12 @@
         {
           "id": "breakable_housing",
           "title": "Breakable Material housing",
-          "evidence": "Greybox Contract",
+          "evidence": "Partial",
           "sheet": "docs/art/reference_sheets/applied_attrition/breakable_material_housing.png",
           "thumb": "docs/art/reference_sheets/applied_attrition/breakable_material_housing.png",
           "glb": null,
           "detail_page": null,
-          "blurb": "Closed\u2192broken states and release socket.",
+          "blurb": "Faceted enamel casing, spreading seams and a stamped reserve bed.",
           "map_row": "Breakable Material housing"
         },
         {

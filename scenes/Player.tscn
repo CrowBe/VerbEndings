@@ -45,10 +45,10 @@ libraries = {
 &"": ExtResource("4_locomotion")
 }
 
-[node name="HitBox" type="Area3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1)
+[node name="HitBox" type="Area3D" parent="Visual"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.65, 1)
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="HitBox"]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Visual/HitBox"]
 shape = SubResource("BoxShape3D_hitbox")
 
 [node name="AnimationAdapter" type="Node" parent="."]

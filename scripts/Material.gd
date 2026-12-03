@@ -11,5 +11,7 @@ func _ready() -> void:
 
 
 func _on_body_entered(body: Node) -> void:
+	if is_queued_for_deletion():
+		return
 	if body.has_method("absorb_material") and body.absorb_material(absorb_amount):
 		queue_free()

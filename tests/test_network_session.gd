@@ -12,6 +12,7 @@ class FakeNetworkRound:
 
 
 const PLAYER_SCENE: PackedScene = preload("res://scenes/Player.tscn")
+var _housing: BreakableMaterialHousing
 var _test_seed: int = 91427
 var _is_server: bool = false
 var _trial_started: bool = false
@@ -32,6 +33,9 @@ func _ready() -> void:
 	_test_seed = _argument_value(arguments, "--seed", _test_seed)
 	_deadline_msec = Time.get_ticks_msec() + 15000
 	_register_facility_ledger_contract()
+	_housing = preload("res://scenes/BreakableMaterialHousing.tscn").instantiate()
+	_housing.position = Vector3(40, 0, 0)
+	add_child(_housing)
 	NetworkSession.roster_changed.connect(_on_roster_changed)
 	NetworkSession.authoritative_state_received.connect(_on_state_received)
 	TrialCoordinator.phase_changed.connect(_on_phase_changed)
@@ -117,6 +121,7 @@ func _on_experiment_requested(_round_index: int,
 		_protocol: ExperimentProtocol) -> void:
 	if not _is_server:
 		return
+	_housing.take_hit(_housing.durability)
 	var controller := FakeNetworkRound.new()
 	add_child(controller)
 	TrialCoordinator.set_active_round_controller(controller)
@@ -160,6 +165,10 @@ func _finish_interactive_draft(own_id: int) -> void:
 
 func _report_success() -> void:
 	if _reported:
+		return
+	var pickup := _housing.get_node_or_null("Material") as MaterialResource
+	if not _housing.is_broken or pickup == null or pickup.monitoring:
+		_fail("client did not receive the broken housing and its host-owned pickup")
 		return
 	if FacilityStateLedger.transition_sequence == 0 \
 			or FacilityStateLedger.trial_seed != _test_seed:

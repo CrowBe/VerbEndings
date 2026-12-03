@@ -270,7 +270,7 @@ godot4.3 --headless --path . tests/TestSustainedExposure.tscn
 It verifies continuous atmospheric Stability Loss and eventual Destabilisation,
 the absence of Impact-shed Material, survival-and-Material placement, all five
 physics apparatuses as non-scoring traversal tools, elevated dispenser routes,
-breakable Material housings, and an authored use for every Verb.
+directional Impacts on floor reserves, single-use Material release and absorption, and an authored use for every Verb.
 
 Run the local playtest bootstrap suite with:
 

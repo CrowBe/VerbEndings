@@ -30,7 +30,7 @@ func _run() -> void:
 	_test_authored_routes(environment_round)
 	_test_atmospheric_loss(environment_round, fixture, subject_a, subject_b)
 	_test_material_scoring(environment_round, subject_a, subject_b)
-	_test_breakable_supply(environment_round, fixture)
+	await _test_breakable_supply(environment_round, fixture, subject_a)
 
 	fixture.queue_free()
 	if _failures.is_empty():
@@ -144,19 +144,53 @@ func _test_material_scoring(
 func _test_breakable_supply(
 	environment_round: EnvironmentRound,
 	fixture: Node3D,
+	subject: Node3D,
 ) -> void:
 	var housings: Array[Node] = environment_round.find_children(
 			"*", "BreakableMaterialHousing", true, false)
 	_expect(not housings.is_empty(),
 			"damage-focused Verbs have authored breakable Material housings")
+	for reserve: BreakableMaterialHousing in housings:
+		for unit: PuzzleUnit in environment_round.get_apparatus():
+			var offset := unit.position - reserve.position
+			_expect(maxf(absf(offset.x), absf(offset.z)) > 8.0,
+					"scattered apparatus keeps the floor reserve approach clear")
 	if housings.is_empty():
 		return
 	var material_before: int = _material_count(fixture)
 	var housing: BreakableMaterialHousing = housings[0]
-	housing.take_hit(housing.durability, null)
-	_expect(housing.is_broken, "a sufficient Impact breaks the hero-prop housing")
+	# Approach from the east, perpendicular to the Player scene's default heading.
+	subject.set_physics_process(false)
+	subject.global_position = housing.global_position + Vector3.RIGHT * 2.4
+	subject.animation_adapter.face_direction(Vector3.LEFT, 1.0)
+	for frame in 3:
+		await get_tree().physics_frame
+	subject.basic_hit()
+	await get_tree().create_timer(0.5).timeout
+	_expect(is_equal_approx(housing.remaining_durability, housing.durability - 10.0),
+			"a punch lands in the direction the Subject faces")
+	_expect(housing.get_node("Visual/Shell/Front").rotation.x > 0.0
+			and _material_count(fixture) == material_before,
+			"a partial Impact opens the shell while retaining the reserve")
+	housing.take_hit(housing.remaining_durability, subject)
+	housing.take_hit(housing.durability, subject)
+	_expect(housing.is_broken and not housing.get_node("Visual/Shell").visible,
+			"the broken casing leaves the inspection bed exposed")
 	_expect(_material_count(fixture) == material_before + 1,
-			"a broken housing releases its contained Material")
+			"repeated Impacts release exactly one pickup")
+	var pickup := housing.get_node_or_null("Material") as MaterialResource
+	if pickup == null:
+		_expect(false, "the broken reserve owns its released pickup")
+		return
+	_expect(pickup.position.x > 1.0 and is_zero_approx(pickup.position.z),
+			"the reserve ejects on the attacker's side")
+	subject.apply_hazard_stability_loss(50.0, housing)
+	var before: float = subject.stability
+	pickup._on_body_entered(subject)
+	pickup._on_body_entered(subject)
+	_expect(is_equal_approx(subject.stability, before + housing.contained_material)
+			and housing.snapshot().outlet == null,
+			"one pickup restores Stability once, including overlapping contacts")
 
 
 func _material_count(root: Node) -> int:
