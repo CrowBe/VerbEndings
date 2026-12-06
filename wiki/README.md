@@ -23,6 +23,7 @@ Canon stays in docs. The wiki HTML is build output:
 | `docs/art/wiki_catalog.json` | catalog, sheets paths, media, home counts |
 | `docs/art/REFERENCE_ASSET_MAP.md` | human evidence prose (linked; not scraped) |
 | `docs/wiki/story_sources.json` | which GLOSSARY / WORLD_DESIGN headings become story HTML |
+| `wiki/public/gameplay/` | homepage gameplay recording and its poster |
 | `tools/wiki/generate.py` | writes `wiki/**/*.html` |
 
 ```bash
@@ -84,7 +85,7 @@ Repo canon stays where it is (`GLOSSARY.md`, `docs/WORLD_DESIGN.md`, `docs/art/*
 
 | Page | Status |
 | --- | --- |
-| Home + sidebar shell | done |
+| Home + gameplay video + sidebar shell | done |
 | Story & world (cited excerpts) | done |
 | FLUX intro media page (MP4 + frames) | done |
 | Asset catalog (48 map families + evidence badges) | done |

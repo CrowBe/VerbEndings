@@ -257,6 +257,12 @@ def gen_home(catalog: dict) -> None:
         <span class="token-swatch" style="background:#69C779" title="Validation green"></span>
         <span class="token-swatch" style="background:#F8F4E8" title="Soft white"></span>
       </div>
+      <h2 id="gameplay-heading">Gameplay</h2>
+      <p>In the Applied Attrition Laboratory, a Subject steers their Drop, uses Burn to crack a floor reserve, and strikes it to release Material that restores Stability.</p>
+      <video class="media-player" aria-labelledby="gameplay-heading" controls playsinline preload="metadata" poster="gameplay/applied-attrition.webp">
+        <source src="gameplay/applied-attrition.mp4" type="video/mp4" />
+        <a href="gameplay/applied-attrition.mp4">Download the gameplay video (MP4)</a>
+      </video>
       <h2>Start here</h2>
       <div class="card-grid">
         <a class="card" href="story/"><div class="body"><h3>Story &amp; world</h3><p>Generated from GLOSSARY and WORLD_DESIGN headings.</p></div></a>
