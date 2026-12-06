@@ -36,6 +36,7 @@ script = ExtResource("1_round")
 
 [node name="ImpactCrucible" type="MeshInstance3D" parent="."]
 position = Vector3(0, 0.08, 0)
+cast_shadow = 0
 mesh = SubResource("crucible_mesh")
 
 [node name="MeasurementPylons" type="Node3D" parent="."]
@@ -60,12 +61,14 @@ scale = Vector3(1, 0.714286, 1)
 
 [node name="NorthWest" type="MeshInstance3D" parent="ForcePlates"]
 material_override = SubResource("StrainGauge")
-position = Vector3(-15, 0.1, -15)
+position = Vector3(-16, 0.08, 12)
+cast_shadow = 0
 mesh = SubResource("plate_mesh")
 
 [node name="SouthEast" type="MeshInstance3D" parent="ForcePlates"]
 material_override = SubResource("StrainGauge")
-position = Vector3(15, 0.1, 15)
+position = Vector3(16, 0.08, -16)
+cast_shadow = 0
 mesh = SubResource("plate_mesh")
 
 [node name="LaunchMeasurement" type="Node3D" parent="."]
@@ -73,17 +76,19 @@ mesh = SubResource("plate_mesh")
 [node name="AxisX" type="MeshInstance3D" parent="LaunchMeasurement"]
 position = Vector3(0, 0.1, 0)
 scale = Vector3(6, 1, 0.05)
+cast_shadow = 0
 mesh = SubResource("plate_mesh")
 
 [node name="AxisZ" type="MeshInstance3D" parent="LaunchMeasurement"]
 position = Vector3(0, 0.1, 0)
 scale = Vector3(0.05, 1, 6)
+cast_shadow = 0
 mesh = SubResource("plate_mesh")
 
 [node name="SheltersAndBarricades" type="Node3D" parent="."]
 
 [node name="WestShelter" type="StaticBody3D" parent="SheltersAndBarricades"]
-position = Vector3(-28, 1.5, -18)
+position = Vector3(-19, 1.5, -19)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="SheltersAndBarricades/WestShelter"]
 shape = SubResource("shelter_shape")
@@ -92,7 +97,7 @@ shape = SubResource("shelter_shape")
 mesh = SubResource("shelter_mesh")
 
 [node name="EastShelter" type="StaticBody3D" parent="SheltersAndBarricades"]
-position = Vector3(28, 1.5, 18)
+position = Vector3(19, 1.5, 19)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="SheltersAndBarricades/EastShelter"]
 shape = SubResource("shelter_shape")

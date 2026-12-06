@@ -16,6 +16,10 @@ var is_broken: bool:
 	get:
 		return remaining_durability <= 0.0
 var _released_material: MaterialResource
+var _jolt_tween: Tween
+
+## Shared by every housing so a freed shockwave never owns its last mesh reference.
+static var _shockwave_mesh: TorusMesh
 
 
 func _ready() -> void:
@@ -40,6 +44,10 @@ func take_hit(amount: float, source = null) -> void:
 
 
 func _show_damage() -> void:
+	if is_broken and $Visual/Shell.visible:
+		_play_break_shockwave()
+	elif not is_broken:
+		_play_jolt()
 	$CollisionShape3D.set_deferred("disabled", is_broken)
 	$Visual/Shell.visible = not is_broken
 	$Visual/Reserve.visible = not is_broken
@@ -47,6 +55,51 @@ func _show_damage() -> void:
 	var opening := (1.0 - remaining_durability / durability) * deg_to_rad(28.0)
 	for panel: Node3D in $Visual/Shell.get_children():
 		panel.rotation.x = opening
+
+
+## A short squash-and-shake so every partial Impact visibly lands.
+func _play_jolt() -> void:
+	var visual: Node3D = $Visual
+	if _jolt_tween != null:
+		_jolt_tween.kill()
+	visual.scale = Vector3(1.06, 0.9, 1.06)
+	visual.position = Vector3.ZERO
+	_jolt_tween = create_tween()
+	_jolt_tween.tween_property(visual, "position:x", 0.06, 0.04)
+	_jolt_tween.tween_property(visual, "position:x", -0.04, 0.05)
+	_jolt_tween.tween_property(visual, "position:x", 0.0, 0.05)
+	_jolt_tween.parallel().tween_property(visual, "scale", Vector3.ONE, 0.14) \
+			.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+func _play_break_shockwave() -> void:
+	if _jolt_tween != null:
+		_jolt_tween.kill()
+	$Visual.scale = Vector3.ONE
+	$Visual.position = Vector3.ZERO
+	if _shockwave_mesh == null:
+		_shockwave_mesh = TorusMesh.new()
+		_shockwave_mesh.inner_radius = 0.8
+		_shockwave_mesh.outer_radius = 1.0
+		_shockwave_mesh.rings = 40
+		_shockwave_mesh.ring_segments = 6
+		var glow := StandardMaterial3D.new()
+		glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		glow.albedo_color = Color("#5fe6ff")
+		_shockwave_mesh.material = glow
+	var ring := MeshInstance3D.new()
+	ring.name = "BreakShockwave"
+	ring.mesh = _shockwave_mesh
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	ring.position = Vector3.UP * 0.15
+	ring.scale = Vector3(0.4, 1.0, 0.4)
+	add_child(ring)
+	var tween := ring.create_tween()
+	tween.tween_property(ring, "scale", Vector3(3.2, 1.8, 3.2), 0.32) \
+			.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tween.parallel().tween_property(ring, "transparency", 1.0, 0.32) \
+			.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tween.tween_callback(ring.queue_free)
 
 
 func _eject_material(outlet: Vector3) -> void:

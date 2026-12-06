@@ -1,4 +1,4 @@
-[gd_scene load_steps=10 format=3 uid="uid://cvbendplayer01"]
+[gd_scene load_steps=11 format=3 uid="uid://cvbendplayer01"]
 
 [ext_resource type="Script" path="res://scripts/Player.gd" id="1_player"]
 [ext_resource type="Script" path="res://scripts/presentation/AnimationAdapter.gd" id="2_adapter"]
@@ -14,6 +14,9 @@ height = 1.2
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_hitbox"]
 size = Vector3(1.4, 1.4, 1.8)
+
+[sub_resource type="SphereShape3D" id="SphereShape3D_camera"]
+radius = 0.22
 
 [node name="Player" type="CharacterBody3D" groups=["players"]]
 script = ExtResource("1_player")
@@ -57,11 +60,13 @@ visual_root_path = NodePath("../Visual")
 animation_player_path = NodePath("../Visual/AnimationPlayer")
 
 [node name="CameraRig" type="Node3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.2, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.35, 0)
 
 [node name="SpringArm3D" type="SpringArm3D" parent="CameraRig"]
-transform = Transform3D(1, 0, 0, 0, 0.939693, 0.34202, 0, -0.34202, 0.939693, 0, 0, 0)
-spring_length = 4.5
+transform = Transform3D(1, 0, 0, 0, 0.961262, 0.275637, 0, -0.275637, 0.961262, 0, 0, 0)
+shape = SubResource("SphereShape3D_camera")
+spring_length = 5.2
+margin = 0.08
 
 [node name="Camera3D" type="Camera3D" parent="CameraRig/SpringArm3D"]
 current = true

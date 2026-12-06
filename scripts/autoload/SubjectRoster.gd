@@ -16,11 +16,7 @@ var _body_cache: Dictionary = {}
 
 ## Every live Subject body, in scene-tree order.
 func bodies() -> Array[Node]:
-	var live: Array[Node] = []
-	for body: Node in get_tree().get_nodes_in_group(SUBJECT_GROUP):
-		if is_instance_valid(body):
-			live.append(body)
-	return live
+	return get_tree().get_nodes_in_group(SUBJECT_GROUP)
 
 
 ## Subject ids for every live body.

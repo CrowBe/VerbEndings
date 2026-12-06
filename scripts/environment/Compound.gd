@@ -150,7 +150,7 @@ func begin_collapse(entry_assignments: Dictionary,
 	$AssignmentDeck.set_meta("access_sealed", true)
 	_set_collapse_deck_seals(true)
 	$PerimeterMaintenanceRoute.set_meta("collapse_open", false)
-	$SeparatorSpines.set_meta("collapse_open", false)
+	_set_separator_spines_open(false)
 	$CentralCore.set_meta("collapse_shortcuts_open", false)
 	for laboratory_id: StringName in LABORATORY_IDS:
 		var laboratory: Node3D = get_laboratory(laboratory_id)
@@ -178,10 +178,7 @@ func begin_collapse(entry_assignments: Dictionary,
 func open_collapse_perimeter_routes(subjects: Array[Node3D],
 		surviving_ids: Array = []) -> void:
 	$PerimeterMaintenanceRoute.set_meta("collapse_open", true)
-	$SeparatorSpines.set_meta("collapse_open", true)
-	for spine: Node in $SeparatorSpines.get_children():
-		if spine is EnvironmentKitPiece:
-			spine.set_collision_active(false)
+	_set_separator_spines_open(true)
 	for laboratory_id: StringName in LABORATORY_IDS:
 		_set_connection_open(get_laboratory(laboratory_id),
 				&"PerimeterShutter4m", true)
@@ -223,10 +220,7 @@ func reset_collapse(subjects: Array[Node3D] = []) -> void:
 	$AssignmentDeck.set_meta("access_sealed", false)
 	_set_collapse_deck_seals(false)
 	$PerimeterMaintenanceRoute.set_meta("collapse_open", false)
-	$SeparatorSpines.set_meta("collapse_open", false)
-	for spine: Node in $SeparatorSpines.get_children():
-		if spine is EnvironmentKitPiece:
-			spine.set_collision_active(true)
+	_set_separator_spines_open(false)
 	$CentralCore.set_meta("collapse_shortcuts_open", false)
 	for laboratory_id: StringName in LABORATORY_IDS:
 		var laboratory: Node3D = get_laboratory(laboratory_id)
@@ -472,8 +466,9 @@ func _set_descendant_collision_active(node: Node,
 
 func _build_central_core() -> void:
 	var core: Node3D = $CentralCore
-	_add_piece(core, &"PrimaryMachineryColumn", EnvironmentKitPiece.Kind.COLUMN,
+	var column := _add_piece(core, &"PrimaryMachineryColumn", EnvironmentKitPiece.Kind.COLUMN,
 			Vector3(18.0, 30.0, 18.0), Vector3.ZERO, 0.0, COLOUR_HEAVY)
+	_add_box_occluder(column, Vector3(12.2, 28.0, 12.2), Vector3(0.0, 14.0, 0.0))
 	for index: int in 6:
 		var angle: float = deg_to_rad(index * 60.0)
 		_add_piece(core, &"CorePanel", EnvironmentKitPiece.Kind.PANEL,
@@ -587,7 +582,7 @@ func _build_dispensing_line() -> void:
 		line.add_child(socket)
 		_add_piece(socket, &"TubeHousing", EnvironmentKitPiece.Kind.COLUMN,
 				Vector3(1.4, 3.0, 1.4), Vector3(0.0, 0.0, 0.0), 0.0,
-				COLOUR_PANEL, false)
+				COLOUR_PANEL, false).set_casts_shadow(false)
 
 
 func _build_laboratories() -> void:
@@ -721,6 +716,8 @@ func _build_lab_edges(laboratory: Node3D) -> void:
 				edge_data.size, edge_data.position, edge_data.rotation,
 				COLOUR_PANEL)
 		LaboratoryCladding.fit_wall(wall)
+		if not wall.name.begins_with("InnerWallSightline"):
+			_add_box_occluder(wall, wall.dimensions, Vector3.UP * wall.dimensions.y * 0.5)
 	var connections: Node3D = laboratory.get_node("Connections")
 	_add_piece(connections, &"CoreDoorFrame4m",
 			EnvironmentKitPiece.Kind.DOOR_FRAME_4M,
@@ -739,25 +736,28 @@ func _build_lab_edges(laboratory: Node3D) -> void:
 	_add_piece(connections, &"CoreShutter4m",
 			EnvironmentKitPiece.Kind.SHUTTER_4M,
 			Vector3(DOOR_CLEAR_WIDTH_M, DOOR_CLEAR_HEIGHT_M, 0.5),
-			Vector3(-8.0, 0.0, 25.5), 0.0, COLOUR_HEAVY).fit_model(ROUTE_SHUTTER)
+			Vector3(-8.0, 0.0, 25.5), 0.0, COLOUR_HEAVY) \
+			.fit_model(ROUTE_SHUTTER).set_casts_shadow(false)
 	_add_piece(connections, &"PerimeterShutter4m",
 			EnvironmentKitPiece.Kind.SHUTTER_4M,
 			Vector3(DOOR_CLEAR_WIDTH_M, DOOR_CLEAR_HEIGHT_M, 0.5),
-			Vector3(8.0, 0.0, -25.5), 0.0, COLOUR_HEAVY).fit_model(ROUTE_SHUTTER)
+			Vector3(8.0, 0.0, -25.5), 0.0, COLOUR_HEAVY) \
+			.fit_model(ROUTE_SHUTTER).set_casts_shadow(false)
 	for side: float in [-1.0, 1.0]:
 		_add_piece(connections, &"SeparatorShutter4m",
 				EnvironmentKitPiece.Kind.SHUTTER_4M,
 				Vector3(DOOR_CLEAR_WIDTH_M, DOOR_CLEAR_HEIGHT_M, 0.5),
 				Vector3(side * 25.5, 0.0, 0.0), PI * 0.5,
-				COLOUR_HEAVY).fit_model(ROUTE_SHUTTER)
+				COLOUR_HEAVY).fit_model(ROUTE_SHUTTER).set_casts_shadow(false)
 
 
 func _build_lab_signs(laboratory: Node3D, laboratory_id: StringName) -> void:
 	var words := String(laboratory_id).to_snake_case().to_upper().split("_")
 	var number := "%02d" % (LABORATORY_IDS.find(laboratory_id) + 1)
+	var outer_x: float = -2.0 if laboratory_id == &"AppliedAttrition" else -10.0
 	for mount: Transform3D in [
-		Transform3D(Basis.IDENTITY, Vector3(-10.0, 5.15, -24.95)),
-		Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(-24.95, 5.15, 13.0)),
+		Transform3D(Basis.IDENTITY, Vector3(outer_x, 5.45, -24.48)),
+		Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(-24.48, 5.45, 13.0)),
 	]:
 		var sign := LABORATORY_SIGN.instantiate() as MeshInstance3D
 		sign.transform = mount
@@ -962,13 +962,13 @@ func _add_residual_entry_opening(
 
 	_add_piece(opening, &"OpeningPost", EnvironmentKitPiece.Kind.COLUMN,
 			Vector3(0.5, 3.4, 0.8), Vector3(-2.0, 0.0, 0.0), 0.0,
-			COLOUR_STRUCTURE, false)
+			COLOUR_STRUCTURE, false).set_casts_shadow(false)
 	_add_piece(opening, &"OpeningPost", EnvironmentKitPiece.Kind.COLUMN,
 			Vector3(0.5, 3.4, 0.8), Vector3(2.0, 0.0, 0.0), 0.0,
-			COLOUR_STRUCTURE, false)
+			COLOUR_STRUCTURE, false).set_casts_shadow(false)
 	_add_piece(opening, &"OpeningHeader", EnvironmentKitPiece.Kind.TRUSS,
 			Vector3(4.5, 0.6, 0.8), Vector3(0.0, 3.0, 0.0), 0.0,
-			COLOUR_STRUCTURE, false)
+			COLOUR_STRUCTURE, false).set_casts_shadow(false)
 	_add_piece(opening, &"ConcealmentBacking", EnvironmentKitPiece.Kind.PANEL,
 			Vector3(4.5, 3.4, 0.4), Vector3(0.0, 0.0, -2.8), 0.0,
 			COLOUR_HEAVY, false)
@@ -983,12 +983,12 @@ func _add_residual_entry_opening(
 	if entry_kind == &"specimen_column":
 		_add_piece(opening, &"DeliveryChute", EnvironmentKitPiece.Kind.VENT,
 				Vector3(3.2, 1.4, 2.8), Vector3(0.0, 1.0, -1.3), 0.0,
-				COLOUR_HEAVY, false)
+				COLOUR_HEAVY, false).set_casts_shadow(false)
 	elif entry_kind == &"perimeter_pen":
 		for side: float in [-1.0, 1.0]:
 			_add_piece(opening, &"PenRail", EnvironmentKitPiece.Kind.DECK_RAIL,
 					Vector3(0.25, 1.4, 5.0), Vector3(side * 2.8, 0.0, -1.0),
-					0.0, COLOUR_CUE, false)
+					0.0, COLOUR_CUE, false).set_casts_shadow(false)
 	elif entry_kind == &"vent":
 		for louvre_index: int in 3:
 			_add_piece(opening, &"VentLouvre", EnvironmentKitPiece.Kind.PANEL,
@@ -999,12 +999,12 @@ func _add_residual_entry_opening(
 		for side: float in [-1.0, 1.0]:
 			_add_piece(opening, &"CavityCheek", EnvironmentKitPiece.Kind.WALL_BAY,
 					Vector3(0.8, 3.4, 3.0), Vector3(side * 2.2, 0.0, -1.2),
-					0.0, COLOUR_HEAVY, false)
+					0.0, COLOUR_HEAVY, false).set_casts_shadow(false)
 	if not blocked_by.is_empty():
 		var blade: EnvironmentKitPiece = _add_piece(opening,
 				&"EmergencyShutterBlade", EnvironmentKitPiece.Kind.SHUTTER_4M,
 				Vector3(3.6, 3.0, 0.25), Vector3(0.0, 0.0, 0.15), 0.0,
-				COLOUR_DANGER, false)
+				COLOUR_DANGER, false).set_casts_shadow(false)
 		blade.visible = false
 
 
@@ -1098,11 +1098,32 @@ func _build_separator_spines() -> void:
 		var angle: float = deg_to_rad(60.0 + index * 120.0)
 		var junction: EnvironmentKitPiece = _add_piece(
 				spines, &"SpineJunction", EnvironmentKitPiece.Kind.SPINE_JUNCTION,
-				Vector3(8.0, 8.0, 54.0),
-				Vector3(sin(angle) * 42.0, 0.0, -cos(angle) * 42.0),
-				angle, COLOUR_STRUCTURE)
+				Vector3(6.0, 8.0, 36.0),
+				Vector3(sin(angle) * 51.0, 0.0, -cos(angle) * 51.0),
+				-angle, COLOUR_STRUCTURE)
 		junction.set_meta("contains_shutter", true)
 		junction.set_meta("secondary_path_width_m", SECONDARY_PATH_WIDTH_M)
+		_add_box_occluder(junction, Vector3(5.6, 7.6, 35.0), Vector3(0.0, 4.0, 0.0))
+
+
+func _set_separator_spines_open(is_open: bool) -> void:
+	$SeparatorSpines.set_meta("collapse_open", is_open)
+	for spine: Node in $SeparatorSpines.get_children():
+		if spine is EnvironmentKitPiece:
+			spine.set_collision_active(not is_open)
+			var occluder := spine.get_node_or_null("Occluder") as OccluderInstance3D
+			if occluder != null:
+				occluder.visible = not is_open
+
+
+func _add_box_occluder(parent: Node3D, size: Vector3, offset: Vector3) -> void:
+	var box := BoxOccluder3D.new()
+	box.size = size
+	var instance := OccluderInstance3D.new()
+	instance.name = "Occluder"
+	instance.occluder = box
+	instance.position = offset
+	parent.add_child(instance)
 
 
 func _build_perimeter_route() -> void:

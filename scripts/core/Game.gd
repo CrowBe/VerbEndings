@@ -21,6 +21,19 @@ const ROUND_LABORATORIES: Dictionary = {
 	"ENVIRONMENT": &"AppliedAttrition",
 }
 
+## Phases that frame play through the local Subject's camera. Every other
+## phase (menus, lobby and lifecycle panels) shows the orbiting Compound.
+const PLAYER_CAMERA_PHASES: Array[TrialCoordinator.Phase] = [
+	TrialCoordinator.Phase.LABORATORY_ENTRY,
+	TrialCoordinator.Phase.EXPERIMENT,
+	TrialCoordinator.Phase.RECALL,
+	TrialCoordinator.Phase.COLLAPSE,
+]
+const MENU_ORBIT_RADIUS: float = 27.0
+const MENU_ORBIT_HEIGHT: float = 15.5
+const MENU_ORBIT_TARGET := Vector3(0.0, 5.2, 0.0)
+const MENU_ORBIT_SPEED: float = 0.05
+
 @export var auto_start_greybox: bool = false
 @export var local_playtest_config: LocalPlaytestConfig = DEFAULT_LOCAL_CONFIG
 @export var player_scene: PackedScene = DEFAULT_PLAYER_SCENE
@@ -36,6 +49,8 @@ var local_player: Node3D = null
 var local_subjects: Array[Node3D] = []
 var active_seed: int = 0
 var laboratory_transit: LaboratoryTransit = null
+var menu_camera: Camera3D = null
+var _menu_orbit_angle: float = 0.0
 
 
 func _ready() -> void:
@@ -50,8 +65,43 @@ func _ready() -> void:
 	laboratory_transit.entry_completed.connect(_on_laboratory_entry_completed)
 	laboratory_transit.recall_completed.connect(_on_recall_completed)
 	SessionDiagnostics.prepare_session(local_playtest_config.trial_seed)
+	menu_camera = Camera3D.new()
+	menu_camera.name = "MenuShowcaseCamera"
+	menu_camera.fov = 58.0
+	world_root.add_child(menu_camera)
+	_orbit_menu_camera(0.0)
+	_sync_active_camera()
 	if auto_start_greybox:
 		start_local_playtest()
+
+
+func _process(delta: float) -> void:
+	if menu_camera != null and menu_camera.current:
+		_orbit_menu_camera(delta)
+
+
+func _orbit_menu_camera(delta: float) -> void:
+	_menu_orbit_angle = fmod(_menu_orbit_angle + MENU_ORBIT_SPEED * delta, TAU)
+	menu_camera.position = MENU_ORBIT_TARGET + Vector3(
+			sin(_menu_orbit_angle) * MENU_ORBIT_RADIUS, MENU_ORBIT_HEIGHT - MENU_ORBIT_TARGET.y,
+			cos(_menu_orbit_angle) * MENU_ORBIT_RADIUS)
+	menu_camera.look_at_from_position(menu_camera.position, MENU_ORBIT_TARGET)
+
+
+## Subjects claim their own camera on spawn, so every phase change and roster
+## change re-asserts which camera owns the view.
+func _sync_active_camera() -> void:
+	if menu_camera == null:
+		return
+	var player_camera: Camera3D = null
+	if local_player != null and is_instance_valid(local_player) \
+			and TrialCoordinator.current_phase in PLAYER_CAMERA_PHASES:
+		player_camera = local_player.get("camera") as Camera3D
+	if player_camera == null:
+		menu_camera.current = true
+		return
+	menu_camera.current = false
+	player_camera.current = true
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -116,6 +166,7 @@ func complete_timed_verb_selection() -> bool:
 func return_to_main_menu() -> void:
 	NetworkSession.shutdown()
 	_prepare_session_state()
+	_sync_active_camera()
 
 
 func restart_local_playtest(use_new_seed: bool) -> void:
@@ -241,6 +292,7 @@ func _spawn_local_subjects(assign_configured_verbs: bool = true) -> void:
 		players_root.add_child(subject)
 		local_subjects.append(subject)
 	local_player = local_subjects[0] if not local_subjects.is_empty() else null
+	_sync_active_camera()
 
 
 func _on_network_roster_changed(player_ids: Array[int]) -> void:
@@ -278,6 +330,7 @@ func _on_network_roster_changed(player_ids: Array[int]) -> void:
 		if subject.get_multiplayer_authority() == multiplayer.get_unique_id():
 			local_player = subject
 			break
+	_sync_active_camera()
 
 
 func _on_verb_selected(player_id: int, verb: Enums.VerbType,
@@ -328,6 +381,7 @@ func _on_experiment_requested(_round_index: int, protocol: ExperimentProtocol) -
 
 func _on_trial_phase_changed(phase: TrialCoordinator.Phase, _round_index: int,
 		protocol: ExperimentProtocol) -> void:
+	_sync_active_camera()
 	if phase == TrialCoordinator.Phase.LABORATORY_ENTRY and protocol != null:
 		var controller: Node3D = load_round(protocol.classification)
 		if controller == null:

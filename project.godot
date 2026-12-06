@@ -104,6 +104,7 @@ show_diagnostics={
 [rendering]
 
 renderer/rendering_method="forward_plus"
+occlusion_culling/use_occlusion_culling=true
 environment/ssao/quality=1
 environment/ssao/half_size=true
 environment/defaults/default_clear_color=Color(0.0901961, 0.129412, 0.14902, 1)

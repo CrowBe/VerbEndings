@@ -16,6 +16,16 @@ const VERB_SELECTION_SECONDS: float = 30.0
 const RESEARCHER_LINES: ResearcherScript = preload("res://resources/narrative/researcher.tres")
 const RESEARCHER_CAPTION_SECONDS: float = 7.0
 const COLOUR_RESEARCHER := Color("f4c95d")
+const COLOUR_STABLE := Color("4fc9e0")
+const COLOUR_WARNING := Color("f2a93b")
+const COLOUR_CRITICAL := Color("ff6f61")
+const COLOUR_READY := Color("69c779")
+const HUD_TOP_FONT_SIZE: int = 16
+const HUD_DETAIL_FONT_SIZE: int = 13
+## The Round banner clears the compact HUD, or sits near the top edge when
+## the HUD is hidden so the centre of a Drop stays unobstructed.
+const BANNER_TOP_WITHOUT_HUD: float = 18.0
+const BANNER_TOP_WITH_HUD: float = 96.0
 
 const VERB_DESCRIPTIONS := {
 	Enums.VerbType.BURN: "Hit nearby targets",
@@ -45,6 +55,8 @@ var objective_label: Label
 var stability_label: Label
 var cooldown_label: Label
 var score_label: Label
+var stability_bar: ProgressBar
+var cooldown_bar: ProgressBar
 var critical_label: Label
 var diagnostics_strip: Button
 var diagnostics_backdrop: ColorRect
@@ -101,7 +113,8 @@ func _unhandled_input(event: InputEvent) -> void:
 func _build_shell() -> void:
 	backdrop = ColorRect.new()
 	backdrop.name = "LifecycleBackdrop"
-	backdrop.color = Color(0.025, 0.04, 0.065, 0.94)
+	# Translucent so the orbiting Compound reads behind every lifecycle screen.
+	backdrop.color = Color(0.025, 0.04, 0.065, 0.36)
 	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(backdrop)
 
@@ -133,8 +146,7 @@ func _build_shell() -> void:
 	banner_panel.name = "RoundBanner"
 	banner_panel.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	banner_panel.offset_left = -310.0
-	# Below the in-Experiment HUD so a Collapse banner never covers it.
-	banner_panel.offset_top = 168.0
+	banner_panel.offset_top = BANNER_TOP_WITHOUT_HUD
 	banner_panel.offset_right = 310.0
 	banner_panel.custom_minimum_size = Vector2(620.0, 0.0)
 	banner_panel.add_theme_stylebox_override("panel", _panel_style(
@@ -166,35 +178,53 @@ func _build_shell() -> void:
 	hud_panel = PanelContainer.new()
 	hud_panel.name = "ExperimentHUD"
 	hud_panel.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	hud_panel.offset_left = 18.0
-	hud_panel.offset_top = 18.0
-	hud_panel.offset_right = -18.0
+	hud_panel.offset_left = 14.0
+	hud_panel.offset_top = 10.0
+	hud_panel.offset_right = -14.0
 	hud_panel.custom_minimum_size.y = 0.0
-	hud_panel.add_theme_stylebox_override("panel", _panel_style(
-			Color(0.025, 0.045, 0.075, 0.90), Color(0.18, 0.54, 0.75), 2))
+	var hud_style := _panel_style(
+			Color(0.025, 0.045, 0.075, 0.86), Color(0.18, 0.54, 0.75), 2)
+	hud_style.set_corner_radius_all(8)
+	hud_style.content_margin_left = 14.0
+	hud_style.content_margin_right = 14.0
+	hud_style.content_margin_top = 7.0
+	hud_style.content_margin_bottom = 7.0
+	hud_panel.add_theme_stylebox_override("panel", hud_style)
+	hud_panel.visibility_changed.connect(_place_banner)
 	add_child(hud_panel)
 	var hud := VBoxContainer.new()
-	hud.add_theme_constant_override("separation", 6)
+	hud.add_theme_constant_override("separation", 0)
 	hud_panel.add_child(hud)
 	var top_row := HBoxContainer.new()
-	top_row.add_theme_constant_override("separation", 22)
+	top_row.add_theme_constant_override("separation", 12)
 	hud.add_child(top_row)
-	phase_label = _hud_label("Phase", 20)
-	stability_label = _hud_label("Stability", 20)
-	cooldown_label = _hud_label("Verb Expression", 20)
-	score_label = _hud_label("Round Score", 20)
-	for label: Label in [phase_label, stability_label, cooldown_label, score_label]:
-		top_row.add_child(label)
-	identity_label = _hud_label("Subject", 17)
+	phase_label = _hud_label("Phase", HUD_TOP_FONT_SIZE)
+	# The phase name yields width first so the live readouts never clip.
+	phase_label.clip_text = true
+	phase_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	top_row.add_child(phase_label)
+	stability_label = _hud_label("Stability", HUD_TOP_FONT_SIZE, false)
+	top_row.add_child(stability_label)
+	stability_bar = _hud_bar("StabilityBar", 72.0)
+	top_row.add_child(stability_bar)
+	cooldown_label = _hud_label("Verb Expression", HUD_TOP_FONT_SIZE, false)
+	top_row.add_child(cooldown_label)
+	cooldown_bar = _hud_bar("CooldownBar", 56.0)
+	top_row.add_child(cooldown_bar)
+	score_label = _hud_label("Round Score", HUD_TOP_FONT_SIZE, false)
+	top_row.add_child(score_label)
+	identity_label = _hud_label("Subject", HUD_DETAIL_FONT_SIZE)
 	identity_label.add_theme_color_override("font_color", Color(0.62, 0.86, 0.96))
+	identity_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	hud.add_child(identity_label)
-	critical_label = _hud_label("◆ CRITICAL STABILITY ◆", 18)
+	critical_label = _hud_label("◆ CRITICAL STABILITY ◆", 15)
 	critical_label.add_theme_color_override("font_color", Color(1.0, 0.9, 0.5))
 	critical_label.add_theme_color_override("font_outline_color", Color(0.4, 0.02, 0.02))
-	critical_label.add_theme_constant_override("outline_size", 6)
+	critical_label.add_theme_constant_override("outline_size", 5)
 	critical_label.hide()
 	hud.add_child(critical_label)
-	objective_label = _hud_label("Objective", 17)
+	objective_label = _hud_label("Objective", HUD_DETAIL_FONT_SIZE)
+	objective_label.add_theme_color_override("font_color", Color(0.80, 0.88, 0.92))
 	objective_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hud.add_child(objective_label)
 	hud_panel.hide()
@@ -284,6 +314,7 @@ func _connect_signals() -> void:
 func _show_main_menu() -> void:
 	current_screen = SCREEN_MAIN_MENU
 	_show_lifecycle_panel()
+	_set_panel_height(486.0)
 	_clear_content()
 	_add_heading("ULTIMATE LEXICAL TRIAL PROGRAMME",
 			"Form a Verb Chain. Survive three Experiments. Keep your form.")
@@ -383,6 +414,7 @@ func _show_verb_selection() -> void:
 		var choice := Button.new()
 		choice.text = Enums.verb_name(verb).to_upper()
 		choice.custom_minimum_size.y = 36.0
+		_style_verb_button(choice, AnimationAdapter.VERB_COLOURS.get(verb, Color.WHITE))
 		choice.pressed.connect(func() -> void: choose_verb(verb))
 		cell.add_child(choice)
 		var description := Label.new()
@@ -392,6 +424,28 @@ func _show_verb_selection() -> void:
 		description.add_theme_font_size_override("font_size", 14)
 		description.add_theme_color_override("font_color", Color(0.73, 0.84, 0.89))
 		cell.add_child(description)
+
+
+## A Verb's own colour marks its button with a left accent and a faint tint.
+func _style_verb_button(button: Button, colour: Color) -> void:
+	var states: Dictionary = {
+		"normal": 0.16, "hover": 0.30, "pressed": 0.42, "focus": 0.30,
+	}
+	for state: String in states:
+		var style := StyleBoxFlat.new()
+		style.bg_color = Color(0.05, 0.075, 0.11, 0.96).lerp(colour, states[state])
+		style.border_color = colour
+		style.border_width_left = 5
+		if state == "focus":
+			style.draw_center = false
+			style.set_border_width_all(1)
+			style.border_width_left = 5
+		style.set_corner_radius_all(6)
+		style.content_margin_left = 14.0
+		style.content_margin_right = 10.0
+		button.add_theme_stylebox_override(state, style)
+	button.add_theme_color_override("font_color", Color(0.94, 0.97, 1.0))
+	button.add_theme_color_override("font_hover_color", Color.WHITE)
 
 
 func choose_verb(verb: Enums.VerbType) -> bool:
@@ -598,6 +652,7 @@ func _on_trial_completed(winner_id: int) -> void:
 
 func _on_banner_requested(text: String) -> void:
 	banner_label.text = text
+	_place_banner()
 	banner_panel.show()
 	_banner_timer = 4.0
 
@@ -666,15 +721,21 @@ func _refresh_hud() -> void:
 		cooldown_label.text = "VERB EXPRESSION —"
 		score_label.text = "ROUND SCORE —"
 		identity_label.text = ""
+		stability_bar.value = 0.0
+		cooldown_bar.value = 0.0
 		critical_label.hide()
 		return
 	var player_id: int = subject.get_multiplayer_authority()
 	identity_label.text = _identity_text(player_id, in_collapse)
 	stability_label.text = "STABILITY %d / %d" % [roundi(subject.stability),
 			roundi(subject.BASELINE_STABILITY)]
+	_refresh_stability_bar(subject.stability, subject.BASELINE_STABILITY,
+			subject.CRITICAL_STABILITY_MAX)
 	var remaining: float = subject.get_verb_cooldown_remaining()
 	cooldown_label.text = "VERB EXPRESSION %s" % (
 			"READY" if remaining <= 0.0 else "%.1fs" % remaining)
+	_refresh_cooldown_bar(remaining, subject.get_verb_cooldown() \
+			if subject.has_method("get_verb_cooldown") else remaining)
 	score_label.text = "ROUND SCORE %d" % ScoreManager.get_round_score(
 			RoundManager.current_round_index, player_id)
 	if subject.is_destabilised:
@@ -688,6 +749,35 @@ func _refresh_hud() -> void:
 			and subject.stability <= subject.CRITICAL_STABILITY_MAX
 	if critical_label.visible:
 		critical_label.modulate.a = 0.7 + 0.3 * sin(Time.get_ticks_msec() / 120.0)
+
+
+func _refresh_stability_bar(stability: float, baseline: float, critical_max: float) -> void:
+	stability_bar.max_value = maxf(baseline, 1.0)
+	stability_bar.value = stability
+	var colour := COLOUR_STABLE
+	if stability <= critical_max:
+		colour = COLOUR_CRITICAL
+	elif stability <= baseline * 0.5:
+		colour = COLOUR_WARNING
+	_set_bar_colour(stability_bar, colour)
+
+
+## Fills toward Verb Expression readiness.
+func _refresh_cooldown_bar(remaining: float, cooldown: float) -> void:
+	cooldown_bar.max_value = maxf(maxf(cooldown, remaining), 0.01)
+	cooldown_bar.value = cooldown_bar.max_value - clampf(remaining, 0.0, cooldown_bar.max_value)
+	_set_bar_colour(cooldown_bar, COLOUR_READY if remaining <= 0.0 else COLOUR_WARNING)
+
+
+func _set_bar_colour(bar: ProgressBar, colour: Color) -> void:
+	var fill := bar.get_theme_stylebox("fill") as StyleBoxFlat
+	if fill != null and fill.bg_color != colour:
+		fill.bg_color = colour
+
+
+func _place_banner() -> void:
+	banner_panel.offset_top = BANNER_TOP_WITH_HUD if hud_panel.visible \
+			else BANNER_TOP_WITHOUT_HUD
 
 
 func _identity_text(player_id: int, in_collapse: bool) -> String:
@@ -835,6 +925,7 @@ func _show_status(message: String) -> void:
 
 
 func _show_lifecycle_panel() -> void:
+	_set_panel_height(600.0)
 	backdrop.show()
 	panel.show()
 	hud_panel.hide()
@@ -843,6 +934,12 @@ func _show_lifecycle_panel() -> void:
 	_banner_timer = 0.0
 	_caption_timer = 0.0
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+func _set_panel_height(height: float) -> void:
+	panel.custom_minimum_size = Vector2(720.0, height)
+	panel.offset_top = -height * 0.5
+	panel.offset_bottom = height * 0.5
 
 
 func _hide_lifecycle_panel() -> void:
@@ -958,13 +1055,33 @@ func _local_verb_guidance(protocol: ExperimentProtocol) -> String:
 	return "YOUR VERB — %s\n%s" % [Enums.verb_name(verb).to_upper(), answer]
 
 
-func _hud_label(text: String, font_size: int) -> Label:
+func _hud_label(text: String, font_size: int, expand: bool = true) -> Label:
 	var label := Label.new()
 	label.text = text
-	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if expand:
+		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	label.add_theme_font_size_override("font_size", font_size)
 	label.add_theme_color_override("font_color", Color(0.88, 0.95, 0.98))
 	return label
+
+
+func _hud_bar(bar_name: String, width: float) -> ProgressBar:
+	var bar := ProgressBar.new()
+	bar.name = bar_name
+	bar.show_percentage = false
+	bar.custom_minimum_size = Vector2(width, 8.0)
+	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var background := StyleBoxFlat.new()
+	background.bg_color = Color(0.12, 0.19, 0.25, 0.95)
+	background.border_color = Color(0.28, 0.44, 0.54, 0.9)
+	background.set_border_width_all(1)
+	background.set_corner_radius_all(4)
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = COLOUR_STABLE
+	fill.set_corner_radius_all(4)
+	bar.add_theme_stylebox_override("background", background)
+	bar.add_theme_stylebox_override("fill", fill)
+	return bar
 
 
 func _panel_style(background: Color, border: Color, width: int) -> StyleBoxFlat:

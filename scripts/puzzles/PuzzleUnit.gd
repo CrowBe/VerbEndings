@@ -39,8 +39,18 @@ const MOVING_MASS_MATERIAL: StandardMaterial3D = preload(
 		"res://resources/materials/apparatus_moving_mass.tres")
 const FIXED_FRAME_MATERIAL: StandardMaterial3D = preload(
 		"res://resources/materials/apparatus_fixed_frame.tres")
-const SPHERE_RADIAL_SEGMENTS: int = 32
-const SPHERE_RINGS: int = 16
+const SPHERE_RADIAL_SEGMENTS: int = 20
+const SPHERE_RINGS: int = 10
+const MARKING_COLOUR := Color("#2b3238")
+const PROGRESS_START_COLOUR := Color("#f2a93b")
+const PROGRESS_ACTIVE_COLOUR := Color("#4fc9e0")
+const PROGRESS_DONE_COLOUR := Color("#69c779")
+
+## Procedural meshes are shared by size and material so repeated apparatus
+## reuse one mesh RID per shape instead of building a copy per body.
+static var _shared_box_meshes: Dictionary = {}
+static var _shared_sphere_meshes: Dictionary = {}
+static var _shared_marking_materials: Dictionary = {}
 
 @export var unit_name: String = "Puzzle Unit"
 
@@ -100,10 +110,7 @@ func _make_box_rigid(size: Vector3, mass: float, local_pos: Vector3) -> RigidBod
 	shape.shape = box
 	body.add_child(shape)
 	var mesh := MeshInstance3D.new()
-	var box_mesh := BoxMesh.new()
-	box_mesh.size = size
-	box_mesh.material = MOVING_MASS_MATERIAL
-	mesh.mesh = box_mesh
+	mesh.mesh = _shared_box_mesh(size, MOVING_MASS_MATERIAL)
 	body.add_child(mesh)
 	body.position = local_pos
 	add_child(body)
@@ -119,13 +126,7 @@ func _make_sphere_rigid(radius: float, mass: float, local_pos: Vector3) -> Rigid
 	shape.shape = sphere
 	body.add_child(shape)
 	var mesh := MeshInstance3D.new()
-	var sphere_mesh := SphereMesh.new()
-	sphere_mesh.radius = radius
-	sphere_mesh.height = radius * 2.0
-	sphere_mesh.radial_segments = SPHERE_RADIAL_SEGMENTS
-	sphere_mesh.rings = SPHERE_RINGS
-	sphere_mesh.material = MOVING_MASS_MATERIAL
-	mesh.mesh = sphere_mesh
+	mesh.mesh = _shared_sphere_mesh(radius, MOVING_MASS_MATERIAL)
 	body.add_child(mesh)
 	body.position = local_pos
 	add_child(body)
@@ -140,10 +141,7 @@ func _make_static_box(size: Vector3, local_pos: Vector3) -> StaticBody3D:
 	shape.shape = box
 	body.add_child(shape)
 	var mesh := MeshInstance3D.new()
-	var box_mesh := BoxMesh.new()
-	box_mesh.size = size
-	box_mesh.material = FIXED_FRAME_MATERIAL
-	mesh.mesh = box_mesh
+	mesh.mesh = _shared_box_mesh(size, FIXED_FRAME_MATERIAL)
 	body.add_child(mesh)
 	body.position = local_pos
 	add_child(body)
@@ -160,6 +158,96 @@ func _make_area_box(size: Vector3, local_pos: Vector3) -> Area3D:
 	area.position = local_pos
 	add_child(area)
 	return area
+
+
+## --- Collision-free visuals ---------------------------------------------
+## Floor markings, plates and basins read the goal without casting shadows.
+
+func _make_visual_box(size: Vector3, local_pos: Vector3,
+		material: Material = FIXED_FRAME_MATERIAL, parent: Node3D = null) -> MeshInstance3D:
+	return _add_visual(_shared_box_mesh(size, material), local_pos, parent)
+
+
+func _make_visual_cylinder(radius: float, height: float, local_pos: Vector3,
+		material: Material = FIXED_FRAME_MATERIAL, parent: Node3D = null) -> MeshInstance3D:
+	var cylinder := CylinderMesh.new()
+	cylinder.top_radius = radius
+	cylinder.bottom_radius = radius
+	cylinder.height = height
+	cylinder.radial_segments = SPHERE_RADIAL_SEGMENTS
+	cylinder.rings = 1
+	cylinder.material = material
+	return _add_visual(cylinder, local_pos, parent)
+
+
+func _make_visual_torus(inner_radius: float, outer_radius: float, local_pos: Vector3,
+		material: Material = FIXED_FRAME_MATERIAL, parent: Node3D = null) -> MeshInstance3D:
+	var torus := TorusMesh.new()
+	torus.inner_radius = inner_radius
+	torus.outer_radius = outer_radius
+	torus.rings = 40
+	torus.ring_segments = 8
+	torus.material = material
+	return _add_visual(torus, local_pos, parent)
+
+
+## A shared flat colour that lifts goal markings out of the floor finish.
+## Per-unit live colours belong in material_override so shared meshes never
+## retain a unit's own material.
+static func _make_marking_material(colour: Color,
+		emission_energy: float = 0.0) -> StandardMaterial3D:
+	var key: Array = [colour, emission_energy]
+	if not _shared_marking_materials.has(key):
+		var material := StandardMaterial3D.new()
+		material.albedo_color = colour
+		material.roughness = 0.6
+		if emission_energy > 0.0:
+			material.emission_enabled = true
+			material.emission = colour
+			material.emission_energy_multiplier = emission_energy
+		_shared_marking_materials[key] = material
+	return _shared_marking_materials[key]
+
+
+## Amber at rest, cyan in progress, validation green at the threshold.
+func _progress_colour(value: float) -> Color:
+	if value >= 1.0:
+		return PROGRESS_DONE_COLOUR
+	if value <= 0.0:
+		return PROGRESS_START_COLOUR
+	return PROGRESS_ACTIVE_COLOUR.lerp(PROGRESS_DONE_COLOUR, value * value)
+
+
+func _add_visual(mesh: Mesh, local_pos: Vector3, parent: Node3D) -> MeshInstance3D:
+	var instance := MeshInstance3D.new()
+	instance.mesh = mesh
+	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	instance.position = local_pos
+	(parent if parent != null else self).add_child(instance)
+	return instance
+
+
+static func _shared_box_mesh(size: Vector3, material: Material) -> BoxMesh:
+	var key: Array = [size, material]
+	if not _shared_box_meshes.has(key):
+		var box_mesh := BoxMesh.new()
+		box_mesh.size = size
+		box_mesh.material = material
+		_shared_box_meshes[key] = box_mesh
+	return _shared_box_meshes[key]
+
+
+static func _shared_sphere_mesh(radius: float, material: Material) -> SphereMesh:
+	var key: Array = [radius, material]
+	if not _shared_sphere_meshes.has(key):
+		var sphere_mesh := SphereMesh.new()
+		sphere_mesh.radius = radius
+		sphere_mesh.height = radius * 2.0
+		sphere_mesh.radial_segments = SPHERE_RADIAL_SEGMENTS
+		sphere_mesh.rings = SPHERE_RINGS
+		sphere_mesh.material = material
+		_shared_sphere_meshes[key] = sphere_mesh
+	return _shared_sphere_meshes[key]
 
 
 func _detach_procedural_meshes(node: Node) -> void:

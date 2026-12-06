@@ -11,9 +11,12 @@ const SPIN_TORQUE: float = 30.0
 const TARGET_ROTATIONS: float = 6.0
 ## Bearing drag: fraction of angular velocity lost per second.
 const SPIN_DECAY: float = 0.15
+const PEDESTAL_TOP: float = 1.05
+const RING_RADIUS: float = 1.7
 
 var _rotor: RigidBody3D
 var _accumulated_radians: float = 0.0
+var _ring := StandardMaterial3D.new()
 
 
 func _ready() -> void:
@@ -26,6 +29,23 @@ func _ready() -> void:
 	_rotor.axis_lock_angular_x = true
 	_rotor.axis_lock_angular_z = true
 	_rotor.gravity_scale = 0.0
+	# A column carries the hub; the floor ring tracks the revolutions. The
+	# column is visual only so it never adds contact friction to the bearing.
+	_make_visual_cylinder(0.22, PEDESTAL_TOP, Vector3(0.0, PEDESTAL_TOP * 0.5, 0.0)) \
+			.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	_make_visual_cylinder(0.6, 0.06, Vector3(0.0, 0.03, 0.0))
+	_ring.emission_enabled = true
+	_make_visual_torus(RING_RADIUS, RING_RADIUS + 0.14, Vector3(0.0, 0.04, 0.0)) \
+			.material_override = _ring
+	progress_changed.connect(_on_progress_changed)
+	_on_progress_changed(self, progress)
+
+
+func _on_progress_changed(_unit: PuzzleUnit, value: float) -> void:
+	var colour: Color = _progress_colour(value)
+	_ring.albedo_color = colour
+	_ring.emission = colour
+	_ring.emission_energy_multiplier = lerpf(0.5, 1.6, value)
 
 
 func _physics_process(delta: float) -> void:

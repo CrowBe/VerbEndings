@@ -18,6 +18,8 @@ var _crown_start_height: float = 0.0
 
 func _ready() -> void:
 	unit_name = "Domino Tower"
+	_make_visual_box(Vector3(1.8, 0.08, 1.8), Vector3(0.0, 0.0, 0.0),
+			_make_marking_material(MARKING_COLOUR))
 	for i: int in BLOCK_COUNT:
 		var pos := Vector3(0.0, BLOCK_SIZE.y * (float(i) + 0.5), 0.0)
 		_blocks.append(_make_box_rigid(BLOCK_SIZE, BLOCK_MASS, pos))

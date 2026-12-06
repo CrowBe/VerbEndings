@@ -25,7 +25,9 @@ cast_shadow = 0
 mesh = SubResource("Backplate")
 
 [node name="Index" type="Label3D" parent="."]
-position = Vector3(-3.19, 0, 0.09)
+position = Vector3(-3.19, 0, 0.115)
+alpha_cut = 2
+texture_filter = 5
 font = SubResource("Heavy")
 font_size = 128
 pixel_size = 0.008
@@ -33,20 +35,25 @@ outline_size = 0
 modulate = Color(0.89, 0.90, 0.81, 1)
 
 [node name="Divider" type="MeshInstance3D" parent="."]
-position = Vector3(-2.16, 0, 0.08)
+position = Vector3(-2.16, 0, 0.095)
 cast_shadow = 0
 mesh = SubResource("Divider")
 
 [node name="Qualifier" type="Label3D" parent="."]
-position = Vector3(-1.80, 0.42, 0.09)
+position = Vector3(-1.80, 0.42, 0.115)
+alpha_cut = 2
+texture_filter = 5
 horizontal_alignment = 0
-font_size = 64
-pixel_size = 0.006
+font = SubResource("Heavy")
+font_size = 72
+pixel_size = 0.0055
 outline_size = 0
 modulate = Color(0.54, 0.82, 0.80, 1)
 
 [node name="Name" type="Label3D" parent="."]
-position = Vector3(-1.83, -0.30, 0.09)
+position = Vector3(-1.83, -0.30, 0.115)
+alpha_cut = 2
+texture_filter = 5
 horizontal_alignment = 0
 font = SubResource("Heavy")
 font_size = 96

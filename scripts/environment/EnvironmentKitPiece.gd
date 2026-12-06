@@ -51,15 +51,17 @@ const GROUND_TOP_TOLERANCE_M: float = 0.01
 @export var annular_radius_m: float = 0.0
 @export var annular_module_degrees: float = 0.0
 
-# Every piece with the same colour shares one material, and every box with the
-# same size and colour shares one mesh, so the renderer binds far fewer
-# resources. Nothing mutates a kit piece's visual resources after creation.
+# Pieces with the same colour share a material, and matching geometry and
+# colour share a mesh. These resources stay immutable after creation.
 static var _shared_materials: Dictionary = {}
 static var _shared_box_meshes: Dictionary = {}
+static var _shared_cylinder_meshes: Dictionary = {}
+static var _shared_annular_meshes: Dictionary = {}
 static var _imported_meshes: Dictionary = {}
 
 var _surface_finish: Material
 var _visual_model: Mesh
+var _casts_shadow_override: int = -1
 
 
 ## Facility kit exports contain a single joined, floor-centred mesh at identity.
@@ -78,9 +80,10 @@ func apply_finish(material: Material) -> void:
 	_update_surface()
 
 
-func fit_model(scene: PackedScene) -> void:
+func fit_model(scene: PackedScene) -> EnvironmentKitPiece:
 	_visual_model = model_mesh(scene)
 	_update_surface()
+	return self
 
 
 func _update_surface() -> void:
@@ -166,6 +169,39 @@ func _detach_visual_meshes() -> void:
 
 
 func _build_annular_prism() -> void:
+	var mesh_key := "%s|%s|%s|%s" % [dimensions, annular_radius_m,
+			annular_module_degrees, greybox_colour.to_html()]
+	if not _shared_annular_meshes.has(mesh_key):
+		var faces := _annular_faces()
+		var surface := SurfaceTool.new()
+		surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for vertex: Vector3 in faces:
+			surface.add_vertex(vertex)
+		surface.generate_normals()
+		var mesh := surface.commit()
+		mesh.surface_set_material(0, _material())
+		_shared_annular_meshes[mesh_key] = {"mesh": mesh, "faces": faces}
+	var cached: Dictionary = _shared_annular_meshes[mesh_key]
+	var mesh_instance := MeshInstance3D.new()
+	mesh_instance.name = "Visual"
+	mesh_instance.mesh = cached.mesh
+	_apply_shadow_policy(mesh_instance)
+	add_child(mesh_instance)
+	if not collision_enabled:
+		return
+	var body := StaticBody3D.new()
+	body.name = "GameplayCollision"
+	var collision := CollisionShape3D.new()
+	collision.name = "CollisionShape3D"
+	var shape := ConcavePolygonShape3D.new()
+	shape.set_faces(cached.faces)
+	shape.backface_collision = true
+	collision.shape = shape
+	body.add_child(collision)
+	add_child(body)
+
+
+func _annular_faces() -> PackedVector3Array:
 	var faces := PackedVector3Array()
 	var subdivision_count: int = maxi(1, ceili(annular_module_degrees / 5.0))
 	var half_angle: float = deg_to_rad(annular_module_degrees * 0.5)
@@ -204,31 +240,7 @@ func _build_annular_prism() -> void:
 		if index == subdivision_count - 1:
 			_append_quad(
 					faces, inner_end, outer_end, outer_end_top, inner_end_top)
-
-	var surface := SurfaceTool.new()
-	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for vertex: Vector3 in faces:
-		surface.add_vertex(vertex)
-	surface.generate_normals()
-	var mesh := surface.commit()
-	mesh.surface_set_material(0, _material())
-	var mesh_instance := MeshInstance3D.new()
-	mesh_instance.name = "Visual"
-	mesh_instance.mesh = mesh
-	_apply_shadow_policy(mesh_instance)
-	add_child(mesh_instance)
-	if not collision_enabled:
-		return
-	var body := StaticBody3D.new()
-	body.name = "GameplayCollision"
-	var collision := CollisionShape3D.new()
-	collision.name = "CollisionShape3D"
-	var shape := ConcavePolygonShape3D.new()
-	shape.set_faces(faces)
-	shape.backface_collision = true
-	collision.shape = shape
-	body.add_child(collision)
-	add_child(body)
+	return faces
 
 
 func _annular_point(radius: float, angle: float) -> Vector3:
@@ -280,13 +292,17 @@ func _build_door_frame() -> void:
 func _build_column() -> void:
 	var mesh_instance := MeshInstance3D.new()
 	mesh_instance.name = "Visual"
-	var mesh := CylinderMesh.new()
-	mesh.top_radius = dimensions.x * 0.5
-	mesh.bottom_radius = dimensions.z * 0.5
-	mesh.height = dimensions.y
-	mesh.radial_segments = 12
-	mesh.rings = 1
-	mesh.material = _material()
+	var mesh_key := "%s|%s" % [dimensions, greybox_colour.to_html()]
+	var mesh: CylinderMesh = _shared_cylinder_meshes.get(mesh_key)
+	if mesh == null:
+		mesh = CylinderMesh.new()
+		mesh.top_radius = dimensions.x * 0.5
+		mesh.bottom_radius = dimensions.z * 0.5
+		mesh.height = dimensions.y
+		mesh.radial_segments = 12
+		mesh.rings = 1
+		mesh.material = _material()
+		_shared_cylinder_meshes[mesh_key] = mesh
 	mesh_instance.mesh = mesh
 	mesh_instance.position.y = dimensions.y * 0.5
 	_apply_shadow_policy(mesh_instance)
@@ -336,14 +352,29 @@ func _build_box(node_name: StringName, size: Vector3, offset: Vector3) -> void:
 	body.add_child(collision)
 
 
+func set_casts_shadow(enabled: bool) -> EnvironmentKitPiece:
+	_casts_shadow_override = GeometryInstance3D.SHADOW_CASTING_SETTING_ON \
+			if enabled else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for child: Node in get_children():
+		if child is MeshInstance3D:
+			_apply_shadow_policy(child as MeshInstance3D)
+	return self
+
+
 ## The dome shell is the ceiling the overhead fixtures hang beneath, so it
 ## receives light but never blocks the key light from the Test Floors. A floor
-## whose top sits at ground level has nothing beneath it to shadow, so it skips
-## the shadow pass; elevated floors such as the Assignment Deck still cast.
+## whose top sits at ground level has nothing beneath it to shadow. Flat
+## overlays and thin decorative trim also skip the shadow pass.
 func _apply_shadow_policy(mesh_instance: MeshInstance3D) -> void:
+	if _casts_shadow_override != -1:
+		mesh_instance.cast_shadow = _casts_shadow_override
+		return
 	var grounded_floor: bool = kind in GROUND_FLOOR_KINDS and is_inside_tree() \
 			and global_position.y + dimensions.y <= GROUND_TOP_TOLERANCE_M
-	if kind == Kind.DOME_SHELL_BAY or grounded_floor:
+	var flat_overlay: bool = kind == Kind.PANEL and dimensions.y <= 0.15
+	var thin_trim: bool = kind == Kind.PANEL and not collision_enabled \
+			and minf(dimensions.x, minf(dimensions.y, dimensions.z)) <= 0.5
+	if kind == Kind.DOME_SHELL_BAY or grounded_floor or flat_overlay or thin_trim:
 		mesh_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 

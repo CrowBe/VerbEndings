@@ -33,6 +33,8 @@ const BASE_SPEED: float = 3.0
 const ATTACK_RANGE: float = 1.6
 const ATTACK_COOLDOWN: float = 1.2
 const FACILITY_ENTRY_SPEED: float = 4.5
+const KNOCKBACK_DECAY: float = 7.0
+const KNOCKBACK_REST_SPEED: float = 0.05
 
 @export_range(0.0, 100.0, 0.1) var material_shed_amount: float = 10.0
 @export_range(0.0, 1.0, 0.01) var material_shed_probability: float = 0.35
@@ -88,6 +90,11 @@ var _entry_target: Vector3 = Vector3.ZERO
 var _entry_reveal_delay: float = 0.0
 var _lure_target: Vector3 = Vector3.ZERO
 var _lure_time_remaining: float = 0.0
+## Horizontal shove from Subject Impacts, layered over chase movement.
+var _knockback_velocity: Vector3 = Vector3.ZERO
+
+static var _cached_roster_bodies: Array[Node] = []
+static var _cached_roster_frame: int = -1
 
 
 ## Configure at spawn, before add_child.
@@ -117,11 +124,16 @@ func _physics_process(delta: float) -> void:
 		_slow_timer -= delta
 		if _slow_timer <= 0.0:
 			_slow_factor = 1.0
+			_present_frost_tint()
 	_lure_time_remaining = maxf(_lure_time_remaining - delta, 0.0)
 
 	if not entry_complete:
 		_advance_facility_entry(delta)
 		return
+
+	_knockback_velocity *= exp(-KNOCKBACK_DECAY * delta)
+	if _knockback_velocity.length() < KNOCKBACK_REST_SPEED:
+		_knockback_velocity = Vector3.ZERO
 
 	var target: Node3D = null
 	var target_position: Vector3
@@ -131,8 +143,8 @@ func _physics_process(delta: float) -> void:
 	else:
 		target = _nearest_stable_player()
 		if target == null:
-			velocity.x = 0.0
-			velocity.z = 0.0
+			velocity.x = _knockback_velocity.x
+			velocity.z = _knockback_velocity.z
 			move_and_slide()
 			animation_adapter.update_locomotion(0.0, is_on_floor())
 			return
@@ -156,9 +168,22 @@ func _physics_process(delta: float) -> void:
 	else:
 		velocity.x = 0.0
 		velocity.z = 0.0
+	velocity.x += _knockback_velocity.x
+	velocity.z += _knockback_velocity.z
 	move_and_slide()
 	animation_adapter.update_locomotion(
 			Vector2(velocity.x, velocity.z).length(), is_on_floor())
+
+
+## Shoves this Residual; the horizontal part decays over a fraction of a
+## second. Residuals still crossing their entry opening ignore it.
+## NETWORK: server-side only; positions replicate through the transform.
+func apply_knockback(impulse: Vector3) -> void:
+	if not entry_complete:
+		return
+	_knockback_velocity += Vector3(impulse.x, 0.0, impulse.z)
+	if impulse.y > 0.0:
+		velocity.y = maxf(velocity.y, impulse.y)
 
 
 ## Begins concealed behind an authored opening, then becomes visible while
@@ -218,6 +243,8 @@ func take_hit(amount: float, attacker_player_id: int) -> void:
 	if stability <= 0.0:
 		return
 	stability -= amount
+	if animation_adapter.has_method(&"play_hit_flash"):
+		animation_adapter.call(&"play_hit_flash")
 	_shed_material(material_shed_probability)
 	if stability <= 0.0:
 		animation_adapter.play_destabilise()
@@ -230,8 +257,16 @@ func take_hit(amount: float, attacker_player_id: int) -> void:
 ## applications keep the strongest slow and refresh the timer.
 ## NETWORK: replication boundary — server applies, broadcast for VFX.
 func apply_slow(factor: float, duration: float) -> void:
+	var previous_factor: float = _slow_factor
 	_slow_factor = minf(_slow_factor, factor)
 	_slow_timer = maxf(_slow_timer, duration)
+	if _slow_factor != previous_factor:
+		_present_frost_tint()
+
+
+func _present_frost_tint() -> void:
+	if animation_adapter.has_method(&"set_frost_tint"):
+		animation_adapter.call(&"set_frost_tint", _slow_factor < 1.0)
 
 
 ## Select exactly one Adverb from this Residual's seeded stream.
@@ -307,12 +342,16 @@ func _adverb_action_speed() -> float:
 
 
 func _nearest_stable_player() -> Node3D:
+	var tick: int = Engine.get_physics_frames()
+	if _cached_roster_frame != tick:
+		_cached_roster_frame = tick
+		_cached_roster_bodies = SubjectRoster.bodies()
 	var best: Node3D = null
 	var best_distance: float = INF
-	for body: Node in SubjectRoster.bodies():
-		if body.is_destabilised:
+	for body: Node in _cached_roster_bodies:
+		if not is_instance_valid(body) or body.is_destabilised:
 			continue
-		var distance: float = global_position.distance_to(body.global_position)
+		var distance: float = global_position.distance_squared_to(body.global_position)
 		if distance < best_distance:
 			best_distance = distance
 			best = body

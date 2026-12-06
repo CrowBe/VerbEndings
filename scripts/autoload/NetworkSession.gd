@@ -447,6 +447,7 @@ func _residual_snapshots() -> Array[Dictionary]:
 			"adverb": residual.adverb,
 			"entry_opening_id": residual.entry_opening_id,
 			"entry_complete": residual.entry_complete,
+			"frosted": residual._slow_factor < 1.0,
 		})
 	return residuals
 
@@ -543,6 +544,9 @@ func _apply_residual_snapshots(snapshots: Array) -> void:
 			residual.animation_adapter.apply_adverb_treatment(residual.adverb)
 		residual.entry_opening_id = residual_state.get("entry_opening_id", &"")
 		residual.entry_complete = residual_state.get("entry_complete", true)
+		if residual.animation_adapter.has_method(&"set_frost_tint"):
+			residual.animation_adapter.call(&"set_frost_tint",
+					residual_state.get("frosted", false))
 	for residual_name: StringName in existing:
 		if residual_name not in received_names:
 			existing[residual_name].queue_free()

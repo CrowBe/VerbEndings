@@ -8,8 +8,8 @@
 background_mode = 1
 background_color = Color(0.0901961, 0.129412, 0.14902, 1)
 ambient_light_source = 2
-ambient_light_color = Color(0.784314, 0.807843, 0.819608, 1)
-ambient_light_energy = 0.6
+ambient_light_color = Color(0.76, 0.82, 0.87, 1)
+ambient_light_energy = 0.72
 tonemap_mode = 2
 tonemap_white = 6.0
 ssao_enabled = true
@@ -35,10 +35,12 @@ transform = Transform3D(0.906308, -0.397131, 0.144544, 0, 0.34202, 0.939693, -0.
 light_color = Color(1, 0.964706, 0.909804, 1)
 light_energy = 1.0
 shadow_enabled = true
-shadow_blur = 1.2
+shadow_bias = 0.04
+shadow_normal_bias = 0.9
+shadow_blur = 1.0
 directional_shadow_mode = 1
-directional_shadow_split_1 = 0.2
-directional_shadow_max_distance = 70.0
+directional_shadow_split_1 = 0.22
+directional_shadow_max_distance = 58.0
 
 [node name="Compound" parent="World" instance=ExtResource("2_compound")]
 

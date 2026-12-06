@@ -15,7 +15,7 @@ shot 03-experiment-brief
 click "ENTER LABORATORY"
 wait_phase LABORATORY_ENTRY 10
 wait_text "SPACE TO RELEASE" 5
-expect "not local_player.get_node('Visual/FistPivot/FistMesh').visible"
+expect "local_player.get_node('Visual/SharedSubject').visible"
 shot 04-laboratory-entry
 key Space
 # Automatic Release fires at 3.0 s; a Release before that came from Space.

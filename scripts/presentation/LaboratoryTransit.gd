@@ -65,7 +65,7 @@ func begin_entry(
 		_landed[subject_id] = false
 		subject.animation_adapter.update_locomotion(0.0, true)
 		subject.set_physics_process(false)
-		subject.set("velocity", Vector3.ZERO)
+		_halt_subject(subject)
 		# The opaque internal tube journey is a presentation cut from the
 		# Assignment Deck socket to the Laboratory's overhead Drop socket.
 		_place_subject(subject, _compound.get_drop_socket_transform(
@@ -109,7 +109,7 @@ func begin_recall(
 			continue
 		_subjects[subject_id] = subject
 		subject.set_physics_process(false)
-		subject.set("velocity", Vector3.ZERO)
+		_halt_subject(subject)
 		var aperture: Transform3D = _compound.get_recall_aperture_transform(
 				laboratory_id, tube_index)
 		_place_subject(subject, aperture)
@@ -175,7 +175,7 @@ func _process_recall() -> void:
 		_place_subject(subject, lifted)
 		if progress >= 1.0:
 			_place_subject(subject, tube)
-			subject.set("velocity", Vector3.ZERO)
+			_halt_subject(subject)
 			subject.set_physics_process(true)
 	if progress >= 1.0:
 		_finish_recall()
@@ -186,6 +186,16 @@ func _place_subject(subject: Node3D, placement: Transform3D) -> void:
 	var camera_rig := subject.get_node_or_null("CameraRig") as Node3D
 	if camera_rig != null:
 		camera_rig.global_position = placement.origin + Vector3.UP * 1.2
+	if subject.has_method(&"snap_camera_to_subject"):
+		subject.call(&"snap_camera_to_subject")
+
+
+## Stops a Subject, including momentum it carries outside `velocity`.
+func _halt_subject(subject: Node3D) -> void:
+	if subject.has_method(&"clear_motion"):
+		subject.call(&"clear_motion")
+	else:
+		subject.set("velocity", Vector3.ZERO)
 
 
 func _prune_invalid_subjects() -> void:
