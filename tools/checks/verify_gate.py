@@ -40,12 +40,12 @@ def evaluate(sha, statuses, checks, posters):
         return False, 'verify status poster is not authorised'
     validation = [c for c in checks if c.get('name') == 'validate' and c.get('head_sha') == sha]
     if not validation:
-        return True, 'verify status accepted; validate check absent'
+        return False, 'validate check absent'
     latest_check = max(validation, key=lambda c: c.get('id', 0))
-    if latest_check.get('status') == 'completed' and latest_check.get('conclusion') == 'failure':
-        return False, 'validate check completed with failure'
     detail = latest_check.get('conclusion') if latest_check.get('status') == 'completed' else latest_check.get('status')
-    return True, 'verify status accepted; validate check: ' + str(detail)
+    if latest_check.get('status') == 'completed' and detail == 'success':
+        return True, 'verify status accepted; validate check: success'
+    return False, 'validate check: ' + str(detail)
 
 def gate(repo, sha):
     statuses = [item for page in pages(f'repos/{repo}/commits/{sha}/statuses?per_page=100') for item in page]

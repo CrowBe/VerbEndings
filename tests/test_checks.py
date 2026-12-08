@@ -32,14 +32,26 @@ class LogTests(unittest.TestCase):
             self.assertNotEqual(run('godot_logs', '--logs', directory, '--allowlist', allow, '--strict-allowlist').returncode, 0)
 
 class WorkflowLoggingTests(unittest.TestCase):
-    def test_bash_pipeline_propagates_failure_and_finishes_log(self):
+    def test_discovered_command_exit_codes_without_pipefail(self):
+        import re
+        workflow = (ROOT / '.github/workflows/validation.yml').read_text()
+        command = next(line.strip()[5:] for line in workflow.splitlines()
+                       if re.match(r'\s*run: python3 -m unittest tests/.*tee ', line))
         with tempfile.TemporaryDirectory() as temp:
-            log = Path(temp) / 'output.log'
-            command = 'python3 -c "import sys; print(chr(120) * 1000000); sys.exit(7)" 2>&1 | tee "$1"'
-            result = subprocess.run(['bash', '--noprofile', '--norc', '-eo', 'pipefail', '-c', command, 'bash', str(log)], capture_output=True)
-            self.assertEqual(result.returncode, 7)
-            self.assertEqual(log.read_bytes(), b'x' * 1000000 + b'\n')
-            self.assertEqual(result.stdout, log.read_bytes())
+            fake = Path(temp) / 'python3'
+            fake.write_text('#!/bin/bash\nexit "$TEST_EXIT"\n')
+            fake.chmod(0o755)
+            for exit_code in (0, 7):
+                for log_dir in (str(Path(temp) / 'logs'), None):
+                    with self.subTest(exit_code=exit_code, log_dir=log_dir):
+                        env = os.environ.copy()
+                        env.update(PATH=temp + os.pathsep + env['PATH'], TEST_EXIT=str(exit_code))
+                        if log_dir is None:
+                            env.pop('LOG_DIR', None)
+                        else:
+                            env['LOG_DIR'] = log_dir
+                        result = subprocess.run(['bash', '-c', command], env=env, capture_output=True)
+                        self.assertEqual(result.returncode, exit_code, result.stderr)
 
 class RepoTests(unittest.TestCase):
     def setUp(self):
@@ -95,16 +107,50 @@ class RepoTests(unittest.TestCase):
         script.write_text((CHECKS / 'asset_provenance.py').read_text())
         baseline = script_dir / 'provenance_baseline.txt'
         baseline.write_text('')
+        self.write('fixture', 'base')
+        self.git('add', 'fixture')
+        self.git('commit', '-qm', 'base')
         self.write('assets/exports/example/thing.glb', 'payload')
         self.git('add', 'assets')
         def check():
-            return subprocess.run(['python3', str(script)], cwd=self.repo, capture_output=True).returncode
+            return subprocess.run(['python3', str(script), '--base', 'HEAD'], cwd=self.repo, capture_output=True).returncode
         self.assertNotEqual(check(), 0)
         self.write('docs/art/example/PROVENANCE.md', 'Example source.\n')
         self.git('add', 'docs')
         self.assertEqual(check(), 0)
         baseline.write_text('assets/exports/example/thing.glb # stale\n')
         self.assertNotEqual(check(), 0)
+
+    def test_provenance_baseline_against_base(self):
+        script = self.repo / 'tools/checks/asset_provenance.py'
+        script.parent.mkdir(parents=True)
+        script.write_text((CHECKS / 'asset_provenance.py').read_text())
+        baseline = script.with_name('provenance_baseline.txt')
+        asset = 'assets/exports/example/thing.glb'
+        self.write(asset, 'payload')
+        self.git('add', 'assets')
+        self.git('commit', '-qm', 'base without baseline')
+        baseline.write_text(asset + '\n')
+        def check(base='HEAD'):
+            return subprocess.run(['python3', str(script), '--base', base], cwd=self.repo, capture_output=True, text=True)
+        self.assertEqual(check().returncode, 0)
+        self.git('add', 'tools/checks/provenance_baseline.txt')
+        self.git('commit', '-qm', 'base with baseline')
+        new_asset = 'assets/exports/example/new.glb'
+        self.write(new_asset, 'payload')
+        self.git('add', new_asset)
+        baseline.write_text(asset + '\n' + new_asset + '\n')
+        result = check()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('added provenance baseline entry', result.stdout)
+        baseline.write_text(asset + '\n')
+        self.assertIn('missing provenance', check().stdout)
+        (self.repo / asset).unlink()
+        self.git('rm', '-q', asset)
+        self.git('rm', '-q', '--cached', new_asset)
+        baseline.write_text('')
+        self.assertEqual(check().returncode, 0)
+        self.assertIn('Cannot resolve base ref', check('missing-ref').stdout)
 
 
 class RealRepositoryTests(unittest.TestCase):

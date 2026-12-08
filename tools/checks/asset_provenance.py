@@ -6,7 +6,13 @@ import re
 import subprocess
 
 def main():
-    argparse.ArgumentParser(description=__doc__).parse_args()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--base', default='origin/main')
+    args = parser.parse_args()
+    resolved = subprocess.run(['git', 'rev-parse', '--verify', '--quiet', args.base + '^{commit}'], capture_output=True, text=True)
+    if resolved.returncode:
+        print(f'Cannot resolve base ref {args.base!r}; fetch the base branch and try again.')
+        return 1
     tracked = subprocess.check_output(['git', 'ls-files', '-z']).decode().split('\0')
     docs = {Path(p): Path(p).read_text(errors='replace') for p in tracked if p.startswith('docs/art/') and p.endswith('/PROVENANCE.md') and Path(p).is_file()}
     all_text = '\n'.join(docs.values())
@@ -40,11 +46,26 @@ def main():
     except OSError as exc:
         print(f'{baseline_file}: {exc}')
         return 1
+    base_path = 'tools/checks/provenance_baseline.txt'
+    tree = subprocess.run(['git', 'ls-tree', '--name-only', resolved.stdout.strip(), '--', base_path], capture_output=True, text=True)
+    if tree.returncode:
+        print('Cannot inspect provenance baseline in base ref.')
+        return 1
+    added = set()
+    if tree.stdout.strip():
+        base = subprocess.run(['git', 'show', resolved.stdout.strip() + ':' + base_path], capture_output=True, text=True)
+        if base.returncode:
+            print('Cannot read provenance baseline from base ref.')
+            return 1
+        base_baseline = {line.split('#', 1)[0].strip() for line in base.stdout.splitlines() if line.split('#', 1)[0].strip()}
+        added = baseline - base_baseline
+    for name in sorted(added):
+        print(f'{name}: added provenance baseline entry')
     for name in sorted(uncovered - baseline):
         print(f'{name}: missing provenance')
     for name in sorted(baseline - uncovered):
         print(f'{name}: stale provenance baseline entry')
-    return int(uncovered != baseline)
+    return int(uncovered != baseline or bool(added))
 
 if __name__ == '__main__':
     raise SystemExit(main())

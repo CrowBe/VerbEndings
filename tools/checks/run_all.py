@@ -8,6 +8,7 @@ import sys
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--logs')
+    parser.add_argument('--base', default='origin/main')
     args = parser.parse_args()
     checks = ['asset_boundary', 'lfs_pointers', 'asset_provenance']
     if args.logs:
@@ -15,6 +16,8 @@ def main():
     failed = False
     for name in checks:
         command = [sys.executable, str(Path(__file__).with_name(name + '.py'))]
+        if name == 'asset_provenance':
+            command += ['--base', args.base]
         if name == 'godot_logs':
             command += ['--logs', args.logs, '--strict-allowlist']
         result = subprocess.run(command, capture_output=True, text=True)
