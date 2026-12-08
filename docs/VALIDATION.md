@@ -440,7 +440,7 @@ assets require provenance instead of a baseline entry. The check compares agains
 The `Verify gate` workflow evaluates the pull request head SHA against the latest
 `verify/verbendings` commit status. It accepts a successful status whose
 `PASS` description names that SHA and whose creator is listed in
-`tools/checks/verify_gate_posters.txt`. The latest `validate` check by ID for the head must be completed successfully; an absent, incomplete, or otherwise concluded check blocks the gate. A new head requires its own verification status.
+`tools/checks/verify_gate_posters.txt`. The latest `validate` check by ID for the head must be completed successfully; an absent, incomplete, or otherwise concluded check blocks the gate. A new head requires its own verification status. The gate also runs when Validation completes for a SHA associated with an open pull request; other Validation runs skip the gate. GitHub associates a `workflow_run` check with the default branch, so that run does not replace the pull request check on the head SHA.
 The workflow definition and gate script are editable by the pull request author, so protection should also restrict workflow changes when `verify-gate` is a required check.
 
 A verifier with permission to post commit statuses can record a result and
@@ -453,4 +453,4 @@ python3 tools/checks/verify_gate.py attest --repo OWNER/REPO --sha FULL_SHA \
 
 Use `--verdict blocked` for a blocked result. When supplied, `--pr` checks the
 current pull request head before posting. A report URL is attached to the status;
-a local report path is not uploaded.
+a local report path is not uploaded. The command reruns the latest completed gate run it can associate with the exact head SHA, and reports a failure if no such run is found.

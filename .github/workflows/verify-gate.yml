@@ -3,6 +3,9 @@ name: Verify gate
 on:
   pull_request:
     types: [opened, reopened, synchronize, ready_for_review, edited]
+  workflow_run:
+    workflows: [Validation]
+    types: [completed]
 
 permissions:
   contents: read
@@ -14,11 +17,27 @@ jobs:
   verify-gate:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.pull_request.head.sha }}
-      - name: Check current head verification
+      - name: Find open pull request for Validation head
+        id: pr
+        if: github.event_name == 'workflow_run'
         env:
           GH_TOKEN: ${{ github.token }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          prs=$(gh api --paginate "repos/$GITHUB_REPOSITORY/commits/$HEAD_SHA/pulls?per_page=100" --jq '.[] | select(.state == "open" and .head.sha == env.HEAD_SHA) | .number')
+          if [ -n "$prs" ]; then
+            echo "found=true" >> "$GITHUB_OUTPUT"
+            echo "Open pull request(s) for Validation head: $prs"
+          else
+            echo "No open pull request for Validation head; skipping gate."
+          fi
+      - uses: actions/checkout@v4
+        if: github.event_name == 'pull_request' || steps.pr.outputs.found == 'true'
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.event.workflow_run.head_sha }}
+      - name: Check current head verification
+        if: github.event_name == 'pull_request' || steps.pr.outputs.found == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.event.workflow_run.head_sha }}
         run: python3 tools/checks/verify_gate.py --repo "$GITHUB_REPOSITORY" --sha "$HEAD_SHA"

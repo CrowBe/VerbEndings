@@ -51,7 +51,7 @@ class GateTests(unittest.TestCase):
     def test_attest_reruns_latest_failed_run(self):
         args = SimpleNamespace(repo='owner/repo', sha=SHA, pr=7, verdict='pass', report_url_or_path='report.md')
         runs = [{'workflow_runs': [
-            {'id': 10, 'name': 'Verify gate', 'head_sha': SHA, 'created_at': '2026-01-01', 'pull_requests': [{'number': 7}]},
+            {'id': 10, 'name': 'Verify gate', 'head_sha': SHA, 'created_at': '2026-01-01', 'status': 'completed', 'pull_requests': [{'number': 7}]},
             {'id': 11, 'name': 'Verify gate', 'head_sha': SHA, 'created_at': '2026-01-02', 'status': 'completed', 'conclusion': 'failure', 'pull_requests': [{'number': 7}]},
         ]}]
         with patch.object(gate, 'api', side_effect=[{'head': {'sha': SHA}}, {}]) as api, \
@@ -71,6 +71,25 @@ class GateTests(unittest.TestCase):
              patch.object(gate, 'pages', return_value=[]):
             with self.assertRaisesRegex(RuntimeError, 'status posted, but no Verify gate run was found'):
                 gate.attest(args)
+
+    def test_find_gate_runs_by_head_and_merge_parent(self):
+        merge = 'b' * 40
+        runs = [{'workflow_runs': [
+            {'id': 1, 'name': 'Verify gate', 'event': 'pull_request', 'head_sha': merge,
+             'pull_requests': [], 'status': 'completed'},
+            {'id': 2, 'name': 'Verify gate', 'event': 'workflow_run', 'head_sha': SHA,
+             'pull_requests': [], 'status': 'completed'},
+            {'id': 3, 'name': 'Verify gate', 'event': 'workflow_run', 'head_sha': merge,
+             'workflow_run': {'head_sha': SHA}, 'status': 'completed'},
+            {'id': 4, 'name': 'Verify gate', 'head_sha': SHA, 'status': 'in_progress'},
+        ]}]
+        with patch.object(gate, 'pages', return_value=runs), \
+             patch.object(gate, 'api', return_value={'parents': [{'sha': 'c' * 40}, {'sha': SHA}]}) as api:
+            self.assertEqual([r['id'] for r in gate.find_gate_runs('owner/repo', SHA, 7)], [1, 2, 3])
+            api.assert_called_once_with('repos/owner/repo/commits/' + merge)
+        with patch.object(gate, 'pages', return_value=runs), \
+             patch.object(gate, 'api', return_value={'parents': [{'sha': 'c' * 40}, {'sha': 'd' * 40}]}):
+            self.assertEqual([r['id'] for r in gate.find_gate_runs('owner/repo', SHA, 7)], [2, 3])
 
     def test_pagination_and_api_failure(self):
         with patch.object(gate, 'pages', side_effect=[[[status(context='other')], [status()]], [{'check_runs': [validate()]}]]):

@@ -53,6 +53,38 @@ def gate(repo, sha):
     posters = {line.strip() for line in Path(__file__).with_name('verify_gate_posters.txt').read_text().splitlines() if line.strip() and not line.lstrip().startswith('#')}
     return evaluate(sha, statuses, checks, posters)
 
+def find_gate_runs(repo, sha, pr_number):
+    runs = [run for page in pages(f'repos/{repo}/actions/workflows/verify-gate.yml/runs?per_page=100')
+            for run in page['workflow_runs']]
+    matches = []
+    unresolved = False
+    for run in runs:
+        if run.get('name') != 'Verify gate' or run.get('status') != 'completed':
+            continue
+        associated = run.get('pull_requests') or []
+        if (run.get('head_sha') == sha or (run.get('workflow_run') or {}).get('head_sha') == sha
+                or any((pr.get('head') or {}).get('sha') == sha for pr in associated)):
+            matches.append(run)
+            continue
+        # Pull request runs can name the synthetic merge commit rather than the head.
+        # Its second parent identifies the exact head even when pull_requests is empty.
+        merge_sha = run.get('head_sha')
+        if run.get('event') != 'pull_request' or not SHA.fullmatch(merge_sha or ''):
+            continue
+        if pr_number is not None and associated and not any(pr.get('number') == pr_number for pr in associated):
+            continue
+        try:
+            commit = api(f'repos/{repo}/commits/{merge_sha}')
+        except RuntimeError:
+            unresolved = True
+            continue
+        parents = commit.get('parents') or []
+        if len(parents) >= 2 and parents[1].get('sha') == sha:
+            matches.append(run)
+    if not matches and unresolved:
+        raise RuntimeError('status posted, but some Verify gate runs could not be resolved')
+    return matches
+
 def attest(args):
     if not SHA.fullmatch(args.sha):
         raise RuntimeError('invalid SHA')
@@ -66,7 +98,7 @@ def attest(args):
     if args.report_url_or_path.startswith(('https://', 'http://')):
         options += ['-f', 'target_url=' + args.report_url_or_path]
     api(f'repos/{args.repo}/statuses/{args.sha}', *options)
-    runs = [r for page in pages(f'repos/{args.repo}/actions/workflows/verify-gate.yml/runs?per_page=100') for r in page['workflow_runs'] if r.get('name') == 'Verify gate' and (r.get('head_sha') == args.sha or any(pr.get('head', {}).get('sha') == args.sha for pr in r.get('pull_requests', []))) and (args.pr is None or any(pr.get('number') == args.pr for pr in r.get('pull_requests', [])))]
+    runs = find_gate_runs(args.repo, args.sha, args.pr)
     if not runs:
         raise RuntimeError('status posted, but no Verify gate run was found to rerun')
     latest = max(runs, key=lambda r: (r.get('created_at', ''), r['id']))
