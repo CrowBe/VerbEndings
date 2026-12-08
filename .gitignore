@@ -5,6 +5,9 @@ export.cfg
 export_credentials.cfg
 build/
 
+# Godot-generated art reference imports
+/docs/art/**/*.png.import
+
 # Python tooling caches
 __pycache__/
 *.py[cod]

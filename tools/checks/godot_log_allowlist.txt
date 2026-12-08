@@ -1,0 +1,1 @@
+# Each entry: log-name-glob | regex | reason

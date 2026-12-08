@@ -527,7 +527,7 @@ func _apply_residual_snapshots(snapshots: Array) -> void:
 		received_names.append(residual_name)
 		var residual: Node3D = existing.get(residual_name)
 		if residual == null:
-			residual = preload("res://scenes/Residual.tscn").instantiate()
+			residual = load("res://scenes/Residual.tscn").instantiate()
 			residual.name = residual_name
 			parent.add_child(residual)
 		residual.global_transform = residual_state.transform

@@ -418,3 +418,39 @@ alongside the existing focused steps, keeping failures isolated while using
 the same pinned engine and imported project.
 
 Static and headless checks do not establish visual correctness, control quality, internet traversal, latency quality, large-roster multiplayer correctness, or representative performance. Compound silhouette readability during a Drop, comfortable 8–12 Subject use, practical 24-Subject circulation, route legibility, and cross-layer sightline quality require graphical inspection and human playtesting.
+
+## Scripted Checks
+
+Run the asset boundary, LFS pointer, and provenance checks from the repository root:
+
+```bash
+python3 tools/checks/run_all.py
+python3 tools/checks/run_all.py --logs /path/to/logs
+```
+
+The optional log check reports Godot errors and warnings. Entries in
+`tools/checks/godot_log_allowlist.txt` require a log-name glob, regular expression,
+and reason; strict mode rejects entries that match nothing. The provenance
+baseline in `tools/checks/provenance_baseline.txt` contains only existing
+exceptions. Remove an entry when its asset gains provenance or is removed; new
+assets require provenance instead of a baseline entry. The check compares against `origin/main` by default (override with `--base REF`) and fails if the base ref cannot be resolved. When the base ref has no baseline file, the current baseline is accepted as the initial baseline.
+
+## Verify Gate
+
+The `Verify gate` workflow evaluates the pull request head SHA against the latest
+`verify/verbendings` commit status. It accepts a successful status whose
+`PASS` description names that SHA and whose creator is listed in
+`tools/checks/verify_gate_posters.txt`. The latest `validate` check by ID for the head must be completed successfully; an absent, incomplete, or otherwise concluded check blocks the gate. A new head requires its own verification status. The gate also runs when Validation completes for a SHA associated with an open pull request; other Validation runs skip the gate. GitHub associates a `workflow_run` check with the default branch, so that run does not replace the pull request check on the head SHA.
+The workflow definition and gate script are editable by the pull request author, so protection should also restrict workflow changes when `verify-gate` is a required check.
+
+A verifier with permission to post commit statuses can record a result and
+request a gate rerun with:
+
+```bash
+python3 tools/checks/verify_gate.py attest --repo OWNER/REPO --sha FULL_SHA \
+  --pr NUMBER --verdict pass --report-url-or-path REPORT
+```
+
+Use `--verdict blocked` for a blocked result. When supplied, `--pr` checks the
+current pull request head before posting. A report URL is attached to the status;
+a local report path is not uploaded. The command reruns the latest completed gate run it can associate with the exact head SHA, and reports a failure if no such run is found.
