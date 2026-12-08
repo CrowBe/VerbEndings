@@ -38,6 +38,9 @@ jobs:
       - name: Scripted check tests
         run: python3 -m unittest tests/test_checks.py
 
+      - name: Verify gate tests
+        run: python3 -m unittest tests/test_verify_gate.py
+
       - name: Prepare Godot logs
         run: mkdir -p "$LOG_DIR"
 

@@ -434,3 +434,23 @@ and reason; strict mode rejects entries that match nothing. The provenance
 baseline in `tools/checks/provenance_baseline.txt` contains only existing
 exceptions. Remove an entry when its asset gains provenance or is removed; new
 assets require provenance instead of a baseline entry.
+
+## Verify Gate
+
+The `Verify gate` workflow evaluates the pull request head SHA against the latest
+`verify/verbendings` commit status. It accepts a successful status whose
+`PASS` description names that SHA and whose creator is listed in
+`tools/checks/verify_gate_posters.txt`. The latest `validate` check for the head also blocks the gate if it has
+completed with a failure. A new head requires its own verification status.
+
+A verifier with permission to post commit statuses can record a result and
+request a gate rerun with:
+
+```bash
+python3 tools/checks/verify_gate.py attest --repo OWNER/REPO --sha FULL_SHA \
+  --pr NUMBER --verdict pass --report-url-or-path REPORT
+```
+
+Use `--verdict blocked` for a blocked result. When supplied, `--pr` checks the
+current pull request head before posting. A report URL is attached to the status;
+a local report path is not uploaded.

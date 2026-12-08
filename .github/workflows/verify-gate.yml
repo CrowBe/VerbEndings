@@ -1,0 +1,24 @@
+name: Verify gate
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, ready_for_review, edited]
+
+permissions:
+  contents: read
+  statuses: read
+  pull-requests: read
+  checks: read
+
+jobs:
+  verify-gate:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+      - name: Check current head verification
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: python3 tools/checks/verify_gate.py --repo "$GITHUB_REPOSITORY" --sha "$HEAD_SHA"
