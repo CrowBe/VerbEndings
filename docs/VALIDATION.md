@@ -418,3 +418,19 @@ alongside the existing focused steps, keeping failures isolated while using
 the same pinned engine and imported project.
 
 Static and headless checks do not establish visual correctness, control quality, internet traversal, latency quality, large-roster multiplayer correctness, or representative performance. Compound silhouette readability during a Drop, comfortable 8–12 Subject use, practical 24-Subject circulation, route legibility, and cross-layer sightline quality require graphical inspection and human playtesting.
+
+## Scripted Checks
+
+Run the asset boundary, LFS pointer, and provenance checks from the repository root:
+
+```bash
+python3 tools/checks/run_all.py
+python3 tools/checks/run_all.py --logs /path/to/logs
+```
+
+The optional log check reports Godot errors and warnings. Entries in
+`tools/checks/godot_log_allowlist.txt` require a log-name glob, regular expression,
+and reason; strict mode rejects entries that match nothing. The provenance
+baseline in `tools/checks/provenance_baseline.txt` contains only existing
+exceptions. Remove an entry when its asset gains provenance or is removed; new
+assets require provenance instead of a baseline entry.
