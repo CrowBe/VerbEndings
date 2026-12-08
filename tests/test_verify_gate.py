@@ -34,6 +34,30 @@ class GateTests(unittest.TestCase):
                 gate.attest(args)
             self.assertEqual(api.call_count, 1)
 
+    def test_attest_reruns_latest_failed_run(self):
+        args = SimpleNamespace(repo='owner/repo', sha=SHA, pr=7, verdict='pass', report_url_or_path='report.md')
+        runs = [{'workflow_runs': [
+            {'id': 10, 'name': 'Verify gate', 'head_sha': SHA, 'created_at': '2026-01-01', 'pull_requests': [{'number': 7}]},
+            {'id': 11, 'name': 'Verify gate', 'head_sha': SHA, 'created_at': '2026-01-02', 'status': 'completed', 'conclusion': 'failure', 'pull_requests': [{'number': 7}]},
+        ]}]
+        with patch.object(gate, 'api', side_effect=[{'head': {'sha': SHA}}, {}]) as api, \
+             patch.object(gate, 'pages', return_value=runs), \
+             patch.object(gate.subprocess, 'run', return_value=SimpleNamespace(returncode=0)) as rerun:
+            self.assertTrue(gate.attest(args)[0])
+            self.assertEqual(api.call_count, 2)
+            rerun.assert_called_once_with(['gh', 'run', 'rerun', '11', '--repo', 'owner/repo'], capture_output=True, text=True)
+
+        with patch.object(gate, 'api', side_effect=[{'head': {'sha': SHA}}, {}]), \
+             patch.object(gate, 'pages', return_value=runs), \
+             patch.object(gate.subprocess, 'run', return_value=SimpleNamespace(returncode=1)):
+            with self.assertRaisesRegex(RuntimeError, 'status posted, but rerunning Verify gate failed'):
+                gate.attest(args)
+
+        with patch.object(gate, 'api', side_effect=[{'head': {'sha': SHA}}, {}]), \
+             patch.object(gate, 'pages', return_value=[]):
+            with self.assertRaisesRegex(RuntimeError, 'status posted, but no Verify gate run was found'):
+                gate.attest(args)
+
     def test_pagination_and_api_failure(self):
         with patch.object(gate, 'pages', side_effect=[[[status(context='other')], [status()]], [{'check_runs': []}]]):
             self.assertTrue(gate.gate('owner/repo', SHA)[0])

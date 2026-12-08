@@ -442,6 +442,7 @@ The `Verify gate` workflow evaluates the pull request head SHA against the lates
 `PASS` description names that SHA and whose creator is listed in
 `tools/checks/verify_gate_posters.txt`. The latest `validate` check for the head also blocks the gate if it has
 completed with a failure. A new head requires its own verification status.
+The workflow definition and gate script are editable by the pull request author, so protection should also restrict workflow changes when `verify-gate` is a required check.
 
 A verifier with permission to post commit statuses can record a result and
 request a gate rerun with:

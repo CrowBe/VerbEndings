@@ -31,6 +31,16 @@ class LogTests(unittest.TestCase):
             allow.write_text('test.log | unused | fixture\n')
             self.assertNotEqual(run('godot_logs', '--logs', directory, '--allowlist', allow, '--strict-allowlist').returncode, 0)
 
+class WorkflowLoggingTests(unittest.TestCase):
+    def test_bash_pipeline_propagates_failure_and_finishes_log(self):
+        with tempfile.TemporaryDirectory() as temp:
+            log = Path(temp) / 'output.log'
+            command = 'python3 -c "import sys; print(chr(120) * 1000000); sys.exit(7)" 2>&1 | tee "$1"'
+            result = subprocess.run(['bash', '--noprofile', '--norc', '-eo', 'pipefail', '-c', command, 'bash', str(log)], capture_output=True)
+            self.assertEqual(result.returncode, 7)
+            self.assertEqual(log.read_bytes(), b'x' * 1000000 + b'\n')
+            self.assertEqual(result.stdout, log.read_bytes())
+
 class RepoTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()

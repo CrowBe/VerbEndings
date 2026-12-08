@@ -9,8 +9,9 @@ jobs:
     # Pinned: on ubuntu-26.04 the smoke check's timeout returns 137, not 124; unpin once the check is image-independent.
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    env:
-      LOG_DIR: ${{ runner.temp }}/godot-logs
+    defaults:
+      run:
+        shell: bash
 
     steps:
       - name: Check out repository
@@ -42,7 +43,9 @@ jobs:
         run: python3 -m unittest tests/test_verify_gate.py
 
       - name: Prepare Godot logs
-        run: mkdir -p "$LOG_DIR"
+        run: |
+          echo "LOG_DIR=$RUNNER_TEMP/godot-logs" >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/godot-logs"
 
       - name: Install Godot 4.3
         uses: chickensoft-games/setup-godot@v2
@@ -69,10 +72,15 @@ jobs:
         run: |
           set +e
           timeout --signal=INT --kill-after=3s 8s godot --headless --path . \
-            > >(tee "$LOG_DIR/runtime.log") 2>&1
-          status=$?
+            2>&1 | tee "$LOG_DIR/runtime.log"
+          statuses=("${PIPESTATUS[@]}")
+          status=${statuses[0]}
           set -e
 
+          if [[ ${statuses[1]} -ne 0 ]]; then
+            echo "Failed to write runtime log." >&2
+            exit 1
+          fi
           if [[ $status -ne 0 && $status -ne 124 ]]; then
             echo "Runtime smoke check exited with status $status." >&2
             exit "$status"
@@ -83,81 +91,81 @@ jobs:
           fi
 
       - name: Overdrive lifecycle tests
-        run: godot --headless --path . tests/TestOverdrive.tscn > >(tee "$LOG_DIR/overdrive-lifecycle-tests.log") 2>&1
+        run: godot --headless --path . tests/TestOverdrive.tscn 2>&1 | tee "$LOG_DIR/overdrive-lifecycle-tests.log"
 
       - name: Chain Severance tests
-        run: godot --headless --path . tests/TestChainSeverance.tscn > >(tee "$LOG_DIR/chain-severance-tests.log") 2>&1
+        run: godot --headless --path . tests/TestChainSeverance.tscn 2>&1 | tee "$LOG_DIR/chain-severance-tests.log"
 
       - name: Stability and Verb Expression tests
-        run: godot --headless --path . tests/TestStability.tscn > >(tee "$LOG_DIR/stability-and-verb-expression-tests.log") 2>&1
+        run: godot --headless --path . tests/TestStability.tscn 2>&1 | tee "$LOG_DIR/stability-and-verb-expression-tests.log"
 
       - name: Trial scoring and resolution tests
-        run: godot --headless --path . tests/TestTrialResolution.tscn > >(tee "$LOG_DIR/trial-scoring-and-resolution-tests.log") 2>&1
+        run: godot --headless --path . tests/TestTrialResolution.tscn 2>&1 | tee "$LOG_DIR/trial-scoring-and-resolution-tests.log"
 
       - name: Trial lifecycle tests
-        run: godot --headless --path . tests/TestTrialLifecycle.tscn > >(tee "$LOG_DIR/trial-lifecycle-tests.log") 2>&1
+        run: godot --headless --path . tests/TestTrialLifecycle.tscn 2>&1 | tee "$LOG_DIR/trial-lifecycle-tests.log"
 
       - name: Laboratory Entry, Drop, and Recall tests
-        run: godot --headless --path . tests/TestLaboratoryTransit.tscn > >(tee "$LOG_DIR/laboratory-entry--drop--and-recall-tests.log") 2>&1
+        run: godot --headless --path . tests/TestLaboratoryTransit.tscn 2>&1 | tee "$LOG_DIR/laboratory-entry--drop--and-recall-tests.log"
 
       - name: Drop route steering tests
-        run: godot --headless --fixed-fps 60 --path . tests/TestDropRoutes.tscn > >(tee "$LOG_DIR/drop-route-steering-tests.log") 2>&1
+        run: godot --headless --fixed-fps 60 --path . tests/TestDropRoutes.tscn 2>&1 | tee "$LOG_DIR/drop-route-steering-tests.log"
 
       - name: Player-facing Trial presentation tests
-        run: godot --headless --path . tests/TestTrialPresentation.tscn > >(tee "$LOG_DIR/player-facing-trial-presentation-tests.log") 2>&1
+        run: godot --headless --path . tests/TestTrialPresentation.tscn 2>&1 | tee "$LOG_DIR/player-facing-trial-presentation-tests.log"
 
       - name: Session diagnostics tests
-        run: godot --headless --path . tests/TestSessionDiagnostics.tscn > >(tee "$LOG_DIR/session-diagnostics-tests.log") 2>&1
+        run: godot --headless --path . tests/TestSessionDiagnostics.tscn 2>&1 | tee "$LOG_DIR/session-diagnostics-tests.log"
 
       - name: Deterministic multiplayer scenario tests
-        run: python3 tests/run_multiplayer_scenarios.py --godot godot --seed 24680 > >(tee "$LOG_DIR/deterministic-multiplayer-scenario-tests.log") 2>&1
+        run: python3 tests/run_multiplayer_scenarios.py --godot godot --seed 24680 2>&1 | tee "$LOG_DIR/deterministic-multiplayer-scenario-tests.log"
 
       - name: Residual grammar tests
-        run: godot --headless --path . tests/TestResidualGrammar.tscn > >(tee "$LOG_DIR/residual-grammar-tests.log") 2>&1
+        run: godot --headless --path . tests/TestResidualGrammar.tscn 2>&1 | tee "$LOG_DIR/residual-grammar-tests.log"
 
       - name: Adaptive Containment entry and encounter-tool tests
-        run: godot --headless --path . tests/TestAdaptiveContainment.tscn > >(tee "$LOG_DIR/adaptive-containment-entry-and-encounter-tool-tests.log") 2>&1
+        run: godot --headless --path . tests/TestAdaptiveContainment.tscn 2>&1 | tee "$LOG_DIR/adaptive-containment-entry-and-encounter-tool-tests.log"
 
       - name: Experiment Protocol tests
-        run: godot --headless --path . tests/TestExperimentProtocols.tscn > >(tee "$LOG_DIR/experiment-protocol-tests.log") 2>&1
+        run: godot --headless --path . tests/TestExperimentProtocols.tscn 2>&1 | tee "$LOG_DIR/experiment-protocol-tests.log"
 
       - name: Experiment Controller tests
-        run: godot --headless --path . tests/TestExperimentController.tscn > >(tee "$LOG_DIR/experiment-controller-tests.log") 2>&1
+        run: godot --headless --path . tests/TestExperimentController.tscn 2>&1 | tee "$LOG_DIR/experiment-controller-tests.log"
 
       - name: Sustained Exposure tests
-        run: godot --headless --path . tests/TestSustainedExposure.tscn > >(tee "$LOG_DIR/sustained-exposure-tests.log") 2>&1
+        run: godot --headless --path . tests/TestSustainedExposure.tscn 2>&1 | tee "$LOG_DIR/sustained-exposure-tests.log"
 
       - name: Local playtest bootstrap tests
-        run: godot --headless --path . tests/TestLocalPlaytestBootstrap.tscn > >(tee "$LOG_DIR/local-playtest-bootstrap-tests.log") 2>&1
+        run: godot --headless --path . tests/TestLocalPlaytestBootstrap.tscn 2>&1 | tee "$LOG_DIR/local-playtest-bootstrap-tests.log"
 
       - name: Animation adapter tests
-        run: godot --headless --path . tests/TestAnimationAdapter.tscn > >(tee "$LOG_DIR/animation-adapter-tests.log") 2>&1
+        run: godot --headless --path . tests/TestAnimationAdapter.tscn 2>&1 | tee "$LOG_DIR/animation-adapter-tests.log"
 
       - name: Compound topology and spatial-contract tests
-        run: godot --headless --path . tests/TestCompound.tscn > >(tee "$LOG_DIR/compound-topology-and-spatial-contract-tests.log") 2>&1
+        run: godot --headless --path . tests/TestCompound.tscn 2>&1 | tee "$LOG_DIR/compound-topology-and-spatial-contract-tests.log"
 
       - name: Facility state ledger tests
-        run: godot --headless --path . tests/TestFacilityStateLedger.tscn > >(tee "$LOG_DIR/facility-state-ledger-tests.log") 2>&1
+        run: godot --headless --path . tests/TestFacilityStateLedger.tscn 2>&1 | tee "$LOG_DIR/facility-state-ledger-tests.log"
 
       - name: Compound-wide Collapse tests
-        run: godot --headless --path . tests/TestCollapseCompound.tscn > >(tee "$LOG_DIR/compound-wide-collapse-tests.log") 2>&1
+        run: godot --headless --path . tests/TestCollapseCompound.tscn 2>&1 | tee "$LOG_DIR/compound-wide-collapse-tests.log"
 
       - name: Material Dispenser visual-boundary tests
-        run: godot --headless --path . tests/TestMaterialDispenser.tscn > >(tee "$LOG_DIR/material-dispenser-visual-boundary-tests.log") 2>&1
+        run: godot --headless --path . tests/TestMaterialDispenser.tscn 2>&1 | tee "$LOG_DIR/material-dispenser-visual-boundary-tests.log"
 
       - name: Compound lifetime and teardown tests
-        run: python3 tests/run_compound_lifetime_test.py --godot godot --attempts 2 > >(tee "$LOG_DIR/compound-lifetime-and-teardown-tests.log") 2>&1
+        run: python3 tests/run_compound_lifetime_test.py --godot godot --attempts 2 2>&1 | tee "$LOG_DIR/compound-lifetime-and-teardown-tests.log"
 
       - name: Environment kit piece rebuild runner tests
-        run: python3 -m unittest tests/test_environment_kit_piece_rebuild_runner.py > >(tee "$LOG_DIR/environment-kit-piece-rebuild-runner-tests.log") 2>&1
+        run: python3 -m unittest tests/test_environment_kit_piece_rebuild_runner.py 2>&1 | tee "$LOG_DIR/environment-kit-piece-rebuild-runner-tests.log"
 
       - name: Environment kit piece rebuild tests
         run: >-
           python3 tests/run_environment_kit_piece_rebuild_test.py
-          --godot godot --attempts 2 --timeout-seconds 30 > >(tee "$LOG_DIR/environment-kit.log") 2>&1
+          --godot godot --attempts 2 --timeout-seconds 30 2>&1 | tee "$LOG_DIR/environment-kit.log"
 
       - name: Linux playtest export and launch check
-        run: python3 tools/check_export.py --godot godot > >(tee "$LOG_DIR/linux-playtest-export-and-launch-check.log") 2>&1
+        run: python3 tools/check_export.py --godot godot 2>&1 | tee "$LOG_DIR/linux-playtest-export-and-launch-check.log"
 
       - name: Check Godot logs
         if: always()
