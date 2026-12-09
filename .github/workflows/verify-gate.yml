@@ -30,6 +30,7 @@ jobs:
     if: github.event_name == 'workflow_run'
     runs-on: ubuntu-24.04
     permissions:
+      contents: none
       actions: write
       pull-requests: read
     steps:
@@ -38,6 +39,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
+          if ! printf '%s' "$HEAD_SHA" | grep -Eq '^[0-9a-f]{40}$'; then
+            echo "HEAD_SHA is not a 40-character lowercase hex SHA; refusing to rerun the Verify gate." >&2
+            exit 1
+          fi
           prs=$(gh api --paginate "repos/$GITHUB_REPOSITORY/commits/$HEAD_SHA/pulls?per_page=100" --jq '.[] | select(.state == "open" and .head.sha == env.HEAD_SHA) | .number')
           if [ -z "$prs" ]; then
             echo "No open pull request for Validation head; skipping gate rerun."
@@ -45,13 +50,14 @@ jobs:
           fi
           echo "Open pull request(s) for Validation head: $prs"
           run_id=""
+          status=""
           for attempt in 1 2 3 4 5 6 7 8 9 10 11 12; do
             runs=$(gh run list --workflow verify-gate.yml --commit "$HEAD_SHA" --event pull_request --json databaseId,status --limit 1)
             run_id=$(printf '%s' "$runs" | jq -r '.[0].databaseId // empty')
             status=$(printf '%s' "$runs" | jq -r '.[0].status // empty')
             if [ -z "$run_id" ]; then
-              echo "No pull_request Verify gate run found for head $HEAD_SHA; nothing to rerun."
-              exit 0
+              echo "No pull_request Verify gate run found for head $HEAD_SHA; nothing to rerun." >&2
+              exit 1
             fi
             if [ "$status" = "completed" ]; then
               break
@@ -60,8 +66,8 @@ jobs:
             sleep 5
           done
           if [ "$status" != "completed" ]; then
-            echo "Verify gate run $run_id still $status after waiting; not rerunning."
-            exit 0
+            echo "Verify gate run $run_id still ${status:-unknown} after waiting; not rerunning." >&2
+            exit 1
           fi
           gh run rerun "$run_id" --repo "$GITHUB_REPOSITORY"
           echo "Reran Verify gate run $run_id for head $HEAD_SHA."

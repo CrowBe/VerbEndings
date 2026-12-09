@@ -2,7 +2,12 @@
 import unittest
 import contextlib
 import io
+import os
+import re
+import subprocess
 import sys
+import tempfile
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 from tools.checks import verify_gate as gate
@@ -111,6 +116,124 @@ class GateTests(unittest.TestCase):
         self.assertIn('contents: read', gate)
         self.assertIn('gh run rerun', rerun)
         self.assertNotIn('${{', rerun.split('run: |', 1)[1])
+
+    def test_rerun_job_denies_contents_write(self):
+        from pathlib import Path
+        text = Path(__file__).resolve().parents[1].joinpath('.github/workflows/verify-gate.yml').read_text()
+        def block(job):
+            start = text.index('\n  ' + job + ':\n') + 1
+            m = re.search(r'\n  [a-z-]+:\n', text[start + len(job) + 2:])
+            return text[start:] if m is None else text[start:start + len(job) + 2 + m.start() + 1]
+        rerun = block('rerun-verify-gate')
+        self.assertNotIn('contents: write', rerun)
+        self.assertNotIn('${{', rerun.split('run: |', 1)[1])
+
+    def _rerun_script(self):
+        text = Path(__file__).resolve().parents[1].joinpath('.github/workflows/verify-gate.yml').read_text()
+        start = text.index('- name: Rerun pull request Verify gate for Validation head')
+        m = re.search(r'^\s*run: \|\s*$', text[start:], flags=re.MULTILINE)
+        assert m is not None
+        block = text[start + m.end():]
+        collected = []
+        indent = None
+        for line in block.splitlines():
+            if not line.strip():
+                collected.append('')
+                continue
+            stripped = line.lstrip()
+            line_indent = len(line) - len(stripped)
+            if indent is None:
+                indent = line_indent
+            if line_indent < indent:
+                break
+            collected.append(line[indent:])
+        script = '\n'.join(collected).rstrip('\n')
+        assert script.strip()
+        return script + '\n'
+
+    def _write_gh(self, tool_dir, scenario):
+        # scenario: dict with prs, run_statuses (list consumed in order), run_id
+        prs = scenario.get('prs', '7')
+        run_statuses = scenario.get('run_statuses', ['completed'])
+        run_id = scenario.get('run_id', 42)
+        script = "#!/bin/bash\n"
+        script += "printf '%s\\n' \"$@\" >> \"$GH_LOG\"\n"
+        script += 'case "$1 $2" in\n'
+        script += '  "api --paginate")\n'
+        script += f"    printf '%s\\n' '{prs}'\n"
+        script += '    ;;\n'
+        script += '  "run list")\n'
+        script += '    call_file="$GH_CALLS"\n'
+        script += '    count=$(cat "$call_file" 2>/dev/null || echo 0)\n'
+        script += '    count=$((count + 1))\n'
+        script += '    printf \'%s\' "$count" > "$call_file"\n'
+        cases = []
+        for idx, status in enumerate(run_statuses, start=1):
+            cases.append(f'      {idx}) echo \'[{{"databaseId":{run_id},"status":"{status}"}}]\' ;;')
+        script += '    case "$count" in\n'
+        if cases:
+            script += '\n'.join(cases) + '\n'
+            script += '      *) echo \'[{"databaseId":' + str(run_id) + ',"status":"' + run_statuses[-1] + '"}]\' ;;\n'
+        else:
+            script += '      *) echo \'[]\' ;;\n'
+        script += '    esac\n'
+        script += '    ;;\n'
+        script += '  "run rerun")\n'
+        script += '    echo rerun >> "$GH_LOG"\n'
+        script += '    ;;\n'
+        script += '  *) echo "unknown gh args: $*" >&2; exit 99 ;;\n'
+        script += 'esac\n'
+        path = tool_dir / 'gh'
+        path.write_text(script)
+        path.chmod(0o755)
+        sleep = tool_dir / 'sleep'
+        sleep.write_text('#!/bin/bash\nexit 0\n')
+        sleep.chmod(0o755)
+
+    def _run_rerun(self, scenario, head_sha=None):
+        script = self._rerun_script()
+        with tempfile.TemporaryDirectory() as temp:
+            tool_dir = Path(temp) / 'bin'
+            tool_dir.mkdir()
+            self._write_gh(tool_dir, scenario)
+            env = os.environ.copy()
+            env['PATH'] = str(tool_dir) + os.pathsep + env['PATH']
+            env['GH_TOKEN'] = 'fixture-token-not-printed'
+            env['GITHUB_REPOSITORY'] = 'owner/repo'
+            env['HEAD_SHA'] = head_sha if head_sha is not None else SHA
+            env['GH_LOG'] = str(Path(temp) / 'gh.log')
+            env['GH_CALLS'] = str(Path(temp) / 'calls')
+            Path(temp, 'gh.log').write_text('')
+            result = subprocess.run(['bash', '-eo', 'pipefail', '-c', script],
+                                    env=env, cwd=temp, capture_output=True, text=True)
+            log = Path(temp, 'gh.log').read_text()
+            return result, log
+
+    def test_rerun_behaviour(self):
+        # no open PR: exit 0, no rerun
+        result, log = self._run_rerun({'prs': ''})
+        self.assertEqual(result.returncode, 0, (result.stdout, result.stderr))
+        self.assertNotIn('rerun', log)
+        # completed immediately: one rerun of that id
+        result, log = self._run_rerun({'prs': '7', 'run_statuses': ['completed']})
+        self.assertEqual(result.returncode, 0, (result.stdout, result.stderr))
+        self.assertIn('rerun', log)
+        # in progress then completed: waits (sleep shim) then reruns
+        result, log = self._run_rerun({'prs': '7', 'run_statuses': ['in_progress', 'completed']})
+        self.assertEqual(result.returncode, 0, (result.stdout, result.stderr))
+        self.assertIn('rerun', log)
+        # never completes: non-zero, no rerun
+        result, log = self._run_rerun({'prs': '7', 'run_statuses': ['in_progress'] * 12})
+        self.assertNotEqual(result.returncode, 0, (result.stdout, result.stderr))
+        self.assertNotIn('rerun', log)
+        # no run found with an open PR: non-zero
+        result, log = self._run_rerun({'prs': '7', 'run_statuses': []})
+        self.assertNotEqual(result.returncode, 0, (result.stdout, result.stderr))
+        self.assertNotIn('rerun', log)
+        # invalid HEAD_SHA refused before any gh call
+        result, log = self._run_rerun({'prs': '7', 'run_statuses': ['completed']}, head_sha='not-a-sha')
+        self.assertEqual(result.returncode, 1, (result.stdout, result.stderr))
+        self.assertEqual(log.strip(), '')
 
     def test_pagination_and_api_failure(self):
         with patch.object(gate, 'pages', side_effect=[[[status(context='other')], [status()]], [{'check_runs': [validate()]}]]):
