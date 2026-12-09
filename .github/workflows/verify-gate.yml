@@ -7,37 +7,61 @@ on:
     workflows: [Validation]
     types: [completed]
 
-permissions:
-  contents: read
-  statuses: read
-  pull-requests: read
-  checks: read
-
 jobs:
   verify-gate:
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      statuses: read
+      pull-requests: read
+      checks: read
     steps:
-      - name: Find open pull request for Validation head
-        id: pr
-        if: github.event_name == 'workflow_run'
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - name: Check current head verification
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: python3 tools/checks/verify_gate.py --repo "$GITHUB_REPOSITORY" --sha "$HEAD_SHA"
+
+  rerun-verify-gate:
+    if: github.event_name == 'workflow_run'
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: write
+      pull-requests: read
+    steps:
+      - name: Rerun pull request Verify gate for Validation head
         env:
           GH_TOKEN: ${{ github.token }}
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
           prs=$(gh api --paginate "repos/$GITHUB_REPOSITORY/commits/$HEAD_SHA/pulls?per_page=100" --jq '.[] | select(.state == "open" and .head.sha == env.HEAD_SHA) | .number')
-          if [ -n "$prs" ]; then
-            echo "found=true" >> "$GITHUB_OUTPUT"
-            echo "Open pull request(s) for Validation head: $prs"
-          else
-            echo "No open pull request for Validation head; skipping gate."
+          if [ -z "$prs" ]; then
+            echo "No open pull request for Validation head; skipping gate rerun."
+            exit 0
           fi
-      - uses: actions/checkout@v4
-        if: github.event_name == 'pull_request' || steps.pr.outputs.found == 'true'
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.event.workflow_run.head_sha }}
-      - name: Check current head verification
-        if: github.event_name == 'pull_request' || steps.pr.outputs.found == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.event.workflow_run.head_sha }}
-        run: python3 tools/checks/verify_gate.py --repo "$GITHUB_REPOSITORY" --sha "$HEAD_SHA"
+          echo "Open pull request(s) for Validation head: $prs"
+          run_id=""
+          for attempt in 1 2 3 4 5 6 7 8 9 10 11 12; do
+            runs=$(gh run list --workflow verify-gate.yml --commit "$HEAD_SHA" --event pull_request --json databaseId,status --limit 1)
+            run_id=$(printf '%s' "$runs" | jq -r '.[0].databaseId // empty')
+            status=$(printf '%s' "$runs" | jq -r '.[0].status // empty')
+            if [ -z "$run_id" ]; then
+              echo "No pull_request Verify gate run found for head $HEAD_SHA; nothing to rerun."
+              exit 0
+            fi
+            if [ "$status" = "completed" ]; then
+              break
+            fi
+            echo "Verify gate run $run_id is $status; waiting before rerun."
+            sleep 5
+          done
+          if [ "$status" != "completed" ]; then
+            echo "Verify gate run $run_id still $status after waiting; not rerunning."
+            exit 0
+          fi
+          gh run rerun "$run_id" --repo "$GITHUB_REPOSITORY"
+          echo "Reran Verify gate run $run_id for head $HEAD_SHA."

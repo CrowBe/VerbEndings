@@ -91,6 +91,27 @@ class GateTests(unittest.TestCase):
              patch.object(gate, 'api', return_value={'parents': [{'sha': 'c' * 40}, {'sha': 'd' * 40}]}):
             self.assertEqual([r['id'] for r in gate.find_gate_runs('owner/repo', SHA, 7)], [2, 3])
 
+    def test_workflow_paths_permissions_and_no_checkout_on_rerun(self):
+        from pathlib import Path
+        import re
+        text = Path(__file__).resolve().parents[1].joinpath('.github/workflows/verify-gate.yml').read_text()
+        def block(job):
+            start = text.index('\n  ' + job + ':\n') + 1
+            m = re.search(r'\n  [a-z-]+:\n', text[start + len(job) + 2:])
+            return text[start:] if m is None else text[start:start + len(job) + 2 + m.start() + 1]
+        rerun = block('rerun-verify-gate')
+        gate = block('verify-gate')
+        self.assertIn("if: github.event_name == 'workflow_run'", rerun)
+        self.assertNotIn('actions/checkout', rerun)
+        self.assertIn('actions: write', rerun)
+        self.assertIn('pull-requests: read', rerun)
+        self.assertIn("if: github.event_name == 'pull_request'", gate)
+        self.assertIn('actions/checkout', gate)
+        self.assertNotIn('actions: write', gate)
+        self.assertIn('contents: read', gate)
+        self.assertIn('gh run rerun', rerun)
+        self.assertNotIn('${{', rerun.split('run: |', 1)[1])
+
     def test_pagination_and_api_failure(self):
         with patch.object(gate, 'pages', side_effect=[[[status(context='other')], [status()]], [{'check_runs': [validate()]}]]):
             self.assertTrue(gate.gate('owner/repo', SHA)[0])
