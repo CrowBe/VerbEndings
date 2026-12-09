@@ -152,15 +152,21 @@ class GateTests(unittest.TestCase):
         return script + '\n'
 
     def _write_gh(self, tool_dir, scenario):
-        # scenario: dict with prs, run_statuses (list consumed in order), run_id
-        prs = scenario.get('prs', '7')
+        # scenario: dict with prs_json (raw JSON for gh api), run_statuses
+        # (list consumed in order), run_id. The shim emits realistic gh api
+        # JSON; the real jq in the workflow script filters it.
+        prs_json = scenario.get('prs_json', '[]')
         run_statuses = scenario.get('run_statuses', ['completed'])
         run_id = scenario.get('run_id', 42)
+        # Embed the JSON via a heredoc-style file read: write it next to the
+        # shim and cat it, so quoting cannot corrupt the payload.
+        json_path = str(tool_dir / 'prs.json')
+        Path(json_path).write_text(prs_json)
         script = "#!/bin/bash\n"
-        script += "printf '%s\\n' \"$@\" >> \"$GH_LOG\"\n"
+        script += "printf '%s\\n' \"$*\" >> \"$GH_LOG\"\n"
         script += 'case "$1 $2" in\n'
         script += '  "api --paginate")\n'
-        script += f"    printf '%s\\n' '{prs}'\n"
+        script += f"    cat '{json_path}'\n"
         script += '    ;;\n'
         script += '  "run list")\n'
         script += '    call_file="$GH_CALLS"\n'
@@ -179,7 +185,7 @@ class GateTests(unittest.TestCase):
         script += '    esac\n'
         script += '    ;;\n'
         script += '  "run rerun")\n'
-        script += '    echo rerun >> "$GH_LOG"\n'
+        script += '    echo "rerun $*" >> "$GH_LOG"\n'
         script += '    ;;\n'
         script += '  *) echo "unknown gh args: $*" >&2; exit 99 ;;\n'
         script += 'esac\n'
@@ -209,31 +215,85 @@ class GateTests(unittest.TestCase):
             log = Path(temp, 'gh.log').read_text()
             return result, log
 
+    def _pr_json(self, head_sha, merge_sha, state='open', number=7):
+        import json as _json
+        return _json.dumps([{
+            'number': number,
+            'state': state,
+            'head': {'sha': head_sha},
+            'merge_commit_sha': merge_sha,
+        }])
+
+    def _rerun_lines(self, log):
+        return [line for line in log.splitlines() if line.startswith('rerun ')]
+
     def test_rerun_behaviour(self):
-        # no open PR: exit 0, no rerun
-        result, log = self._run_rerun({'prs': ''})
+        # The workflow pipes gh api output through the real jq; skip if absent.
+        import shutil as _shutil
+        if _shutil.which('jq') is None:
+            self.skipTest('jq is required to exercise the rerun PR lookup')
+        head = 'a' * 40
+        merge = 'b' * 40
+        other = 'c' * 40
+        open_payload = self._pr_json(head, merge)
+        closed_payload = self._pr_json(head, merge, state='closed')
+        other_payload = self._pr_json(other, 'd' * 40)
+
+        # head SHA equals PR head: rerun, gh run rerun called with id 42.
+        result, log = self._run_rerun(
+            {'prs_json': open_payload, 'run_statuses': ['completed']}, head_sha=head)
         self.assertEqual(result.returncode, 0, (result.stdout, result.stderr))
-        self.assertNotIn('rerun', log)
-        # completed immediately: one rerun of that id
-        result, log = self._run_rerun({'prs': '7', 'run_statuses': ['completed']})
+        self.assertEqual(self._rerun_lines(log), ['rerun run rerun 42 --repo owner/repo'])
+        self.assertIn(f'--commit {head}', log)
+
+        # SHA equals PR merge_commit_sha: rerun, and gh run list --commit
+        # is called with the PR head sha, not the merge SHA.
+        result, log = self._run_rerun(
+            {'prs_json': open_payload, 'run_statuses': ['completed']}, head_sha=merge)
         self.assertEqual(result.returncode, 0, (result.stdout, result.stderr))
-        self.assertIn('rerun', log)
+        self.assertEqual(self._rerun_lines(log), ['rerun run rerun 42 --repo owner/repo'])
+        self.assertIn(f'--commit {head}', log)
+        self.assertNotIn(f'--commit {merge}', log)
+
+        # SHA matches no open PR: exit 0, no rerun.
+        result, log = self._run_rerun(
+            {'prs_json': other_payload, 'run_statuses': ['completed']}, head_sha=head)
+        self.assertEqual(result.returncode, 0, (result.stdout, result.stderr))
+        self.assertEqual(self._rerun_lines(log), [])
+
+        # Closed PR only: exit 0, no rerun.
+        result, log = self._run_rerun(
+            {'prs_json': closed_payload, 'run_statuses': ['completed']}, head_sha=head)
+        self.assertEqual(result.returncode, 0, (result.stdout, result.stderr))
+        self.assertEqual(self._rerun_lines(log), [])
+
         # in progress then completed: waits (sleep shim) then reruns
-        result, log = self._run_rerun({'prs': '7', 'run_statuses': ['in_progress', 'completed']})
+        result, log = self._run_rerun(
+            {'prs_json': open_payload, 'run_statuses': ['in_progress', 'completed']}, head_sha=head)
         self.assertEqual(result.returncode, 0, (result.stdout, result.stderr))
-        self.assertIn('rerun', log)
+        self.assertEqual(self._rerun_lines(log), ['rerun run rerun 42 --repo owner/repo'])
+
         # never completes: non-zero, no rerun
-        result, log = self._run_rerun({'prs': '7', 'run_statuses': ['in_progress'] * 12})
+        result, log = self._run_rerun(
+            {'prs_json': open_payload, 'run_statuses': ['in_progress'] * 12}, head_sha=head)
         self.assertNotEqual(result.returncode, 0, (result.stdout, result.stderr))
-        self.assertNotIn('rerun', log)
+        self.assertEqual(self._rerun_lines(log), [])
+
         # no run found with an open PR: non-zero
-        result, log = self._run_rerun({'prs': '7', 'run_statuses': []})
+        result, log = self._run_rerun(
+            {'prs_json': open_payload, 'run_statuses': []}, head_sha=head)
         self.assertNotEqual(result.returncode, 0, (result.stdout, result.stderr))
-        self.assertNotIn('rerun', log)
-        # invalid HEAD_SHA refused before any gh call
-        result, log = self._run_rerun({'prs': '7', 'run_statuses': ['completed']}, head_sha='not-a-sha')
-        self.assertEqual(result.returncode, 1, (result.stdout, result.stderr))
-        self.assertEqual(log.strip(), '')
+        self.assertEqual(self._rerun_lines(log), [])
+
+        # invalid HEAD_SHA refused before any gh call; also asserts the
+        # whole-string check: a 40-hex line followed by a newline/second
+        # line must not pass ([[ =~ ^...$ ]] requires the whole string).
+        for bad in ('not-a-sha', 'a' * 40 + '\n' + 'b' * 40, 'A' * 40, 'a' * 39):
+            with self.subTest(bad_repr=repr(bad)):
+                result, log = self._run_rerun(
+                    {'prs_json': open_payload, 'run_statuses': ['completed']}, head_sha=bad)
+                self.assertEqual(result.returncode, 1, (result.stdout, result.stderr))
+                self.assertEqual(log.strip(), '')
 
     def test_pagination_and_api_failure(self):
         with patch.object(gate, 'pages', side_effect=[[[status(context='other')], [status()]], [{'check_runs': [validate()]}]]):
