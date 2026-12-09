@@ -1,5 +1,6 @@
 """Tests for the standalone verification checks."""
 import os
+import re
 from pathlib import Path
 import subprocess
 import tempfile
@@ -74,6 +75,169 @@ class WorkflowLoggingTests(unittest.TestCase):
                             self.assertNotEqual(result.returncode, 0, (result.stdout, result.stderr))
                         else:
                             self.assertEqual(result.returncode, expected, result.stderr)
+
+def _extract_run(workflow, step_name):
+    """Return the literal-block run script for a named workflow step."""
+    marker = '- name: ' + step_name
+    start = workflow.index(marker)
+    run_match = re.search(r'^\s*run: \|\s*$', workflow[start:], flags=re.MULTILINE)
+    assert run_match is not None, f'step {step_name!r} has no literal run block'
+    block = workflow[start + run_match.end():]
+    lines = block.splitlines()
+    collected = []
+    indent = None
+    for line in lines:
+        if not line.strip():
+            collected.append('')
+            continue
+        stripped = line.lstrip()
+        line_indent = len(line) - len(stripped)
+        if indent is None:
+            indent = line_indent
+        if line_indent < indent:
+            break
+        collected.append(line[indent:])
+    script = '\n'.join(collected).rstrip('\n')
+    assert script.strip(), f'step {step_name!r} run block is empty'
+    return script + '\n'
+
+
+def _write_executable(path, text):
+    path.write_text(text)
+    path.chmod(0o755)
+
+
+class GodotStepScriptTests(unittest.TestCase):
+    """Exercise the extracted import/smoke scripts with fake engines.
+
+    Scripts are parsed out of validation.yml, never copied into this
+    file, so editing the workflow edits what is tested.
+    """
+
+    def _script(self, step_name):
+        workflow = (ROOT / '.github/workflows/validation.yml').read_text()
+        return _extract_run(workflow, step_name)
+
+    def _import_shim(self, temp_name):
+        tool_dir = Path(self._temp) / temp_name
+        tool_dir.mkdir()
+        self._tools.append(tool_dir)
+        return tool_dir
+
+    def _run_extract(self, script, env_extra, cwd=None):
+        env = os.environ.copy()
+        env.pop('LOG_DIR', None)
+        env.update(env_extra)
+        env['PATH'] = os.pathsep.join([str(d) for d in reversed(self._tools)] + [env['PATH']])
+        return subprocess.run(['bash', '-eo', 'pipefail', '-c', script],
+                              env=env, cwd=cwd or self._temp, capture_output=True, text=True)
+
+    def setUp(self):
+        self._temp = tempfile.mkdtemp()
+        self.addCleanup(lambda: __import__('shutil').rmtree(self._temp, ignore_errors=True))
+        self._tools = []
+
+    def _fake_godot(self, tool_dir, exit_code, output):
+        script = "#!/bin/bash\n"
+        if output:
+            script += "printf '%s\\n' " + ' '.join("'" + _shell_quote(line) + "'" for line in output) + "\n"
+        script += f'exit {exit_code}\n'
+        _write_executable(tool_dir / 'godot', script)
+
+    def _fake_timeout(self, tool_dir, exit_code):
+        # timeout's argument order in the smoke step is:
+        # timeout --signal=INT --kill-after=3s 8s godot --headless --path .
+        # Run the wrapped command (everything from godot onwards), then
+        # report the configured ceiling status unless the command failed.
+        script = (
+            '#!/bin/bash\n'
+            'while [ $# -gt 0 ]; do\n'
+            '  case "$1" in\n'
+            '    godot|godot4.3) break ;;\n'
+            '    *) shift ;;\n'
+            '  esac\n'
+            'done\n'
+            'if [ $# -gt 0 ]; then\n'
+            '  "$@"\n'
+            '  inner=$?\n'
+            '  if [ "$inner" -ne 0 ]; then exit "$inner"; fi\n'
+            'fi\n'
+            f'exit {exit_code}\n'
+        )
+        _write_executable(tool_dir / 'timeout', script)
+
+    def test_runtime_smoke_exit_statuses_and_tee(self):
+        script = self._script('Runtime smoke check')
+        logs = Path(self._temp) / 'logs'
+        logs.mkdir()
+        cases = [
+            # label, godot exit, godot output, timeout exit, subclass
+            ('clean-0', 0, ['all fine'], 0, 0),
+            ('timeout-124', 0, ['still running'], 124, 0),
+            ('timeout-124-explicit', 124, ['still running'], 124, 0),
+            ('godot-failure-3', 3, ['boom'], 0, 3),
+            ('error-log', 0, ['ERROR: simulated failure'], 0, 1),
+            ('runtime-done-marker', 0, ['Runtime done.'], 0, 0),
+            ('script-error-log', 0, ['SCRIPT ERROR: simulated'], 0, 1),
+            ('parse-error-log', 0, ['Parse Error: simulated'], 0, 1),
+        ]
+        for label, godot_exit, output, timeout_exit, expected in cases:
+            with self.subTest(label=label):
+                tool_dir = self._import_shim('bin-' + re.sub(r'[^a-z0-9-]', '-', label))
+                self._fake_godot(tool_dir, godot_exit, output)
+                self._fake_timeout(tool_dir, timeout_exit)
+                result = self._run_extract(script, {'LOG_DIR': str(logs)})
+                if expected == 0:
+                    self.assertEqual(result.returncode, 0, (result.stdout, result.stderr))
+                else:
+                    self.assertEqual(result.returncode, expected, (result.stdout, result.stderr))
+
+        # godot 0 is wrapped by the fake timeout so the status seen by
+        # the step is the timeout status (0 or 124 for the pass cases).
+
+    def test_runtime_smoke_tee_failure_fails(self):
+        script = self._script('Runtime smoke check')
+        for label, timeout_exit in (('godot-zero', 0), ('timeout-124', 124)):
+            with self.subTest(label=label):
+                tool_dir = self._import_shim('tee-' + label)
+                # godot itself exits 0; the fake ceiling decides 0 vs 124.
+                self._fake_godot(tool_dir, 0, ['all fine'])
+                self._fake_timeout(tool_dir, timeout_exit)
+                missing = Path(self._temp) / ('missing-' + label)
+                result = self._run_extract(script, {'LOG_DIR': str(missing)})
+                self.assertNotEqual(result.returncode, 0, (result.stdout, result.stderr))
+                self.assertTrue((missing).exists() is False)
+
+    def test_import_tee_failure_and_error_log_fails(self):
+        script = self._script('Native import and parse check')
+        logs = Path(self._temp) / 'import-logs'
+        logs.mkdir()
+        clean_dir = self._import_shim('import-clean')
+        self._fake_godot(clean_dir, 0, ['import clean'])
+        result = self._run_extract(script, {'LOG_DIR': str(logs)})
+        self.assertEqual(result.returncode, 0, (result.stdout, result.stderr))
+        self.assertTrue((logs / 'import.log').is_file())
+
+        error_dir = self._import_shim('import-error')
+        self._fake_godot(error_dir, 0, ['ERROR: simulated failure'])
+        result = self._run_extract(script, {'LOG_DIR': str(logs)})
+        self.assertEqual(result.returncode, 1, (result.stdout, result.stderr))
+
+        fail_dir = self._import_shim('import-exit')
+        self._fake_godot(fail_dir, 9, ['failed'])
+        result = self._run_extract(script, {'LOG_DIR': str(logs)})
+        self.assertEqual(result.returncode, 9, (result.stdout, result.stderr))
+
+        tee_dir = self._import_shim('import-tee')
+        self._fake_godot(tee_dir, 0, ['all fine'])
+        missing = Path(self._temp) / 'missing-import'
+        result = self._run_extract(script, {'LOG_DIR': str(missing)})
+        self.assertNotEqual(result.returncode, 0, (result.stdout, result.stderr))
+
+
+def _shell_quote(text):
+    return text.replace("'", "'\\''")
+
 
 class RepoTests(unittest.TestCase):
     def setUp(self):
