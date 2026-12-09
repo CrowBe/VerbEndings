@@ -137,8 +137,10 @@ class GodotStepScriptTests(unittest.TestCase):
         self.addCleanup(lambda: __import__('shutil').rmtree(self._temp, ignore_errors=True))
         self._tools = []
 
-    def _fake_godot(self, tool_dir, exit_code, output):
+    def _fake_godot(self, tool_dir, exit_code, output, ignore_pipe=False):
         script = "#!/bin/bash\n"
+        if ignore_pipe:
+            script += "trap '' PIPE\n"
         if output:
             script += "printf '%s\\n' " + ' '.join("'" + _shell_quote(line) + "'" for line in output) + "\n"
         script += f'exit {exit_code}\n'
@@ -200,13 +202,15 @@ class GodotStepScriptTests(unittest.TestCase):
         for label, timeout_exit in (('godot-zero', 0), ('timeout-124', 124)):
             with self.subTest(label=label):
                 tool_dir = self._import_shim('tee-' + label)
-                # godot itself exits 0; the fake ceiling decides 0 vs 124.
-                self._fake_godot(tool_dir, 0, ['all fine'])
+                # godot ignores SIGPIPE and exits 0, and the fake timeout
+                # reports 0 or 124, so only the tee check can fail the step.
+                self._fake_godot(tool_dir, 0, ['all fine'], ignore_pipe=True)
                 self._fake_timeout(tool_dir, timeout_exit)
                 missing = Path(self._temp) / ('missing-' + label)
                 result = self._run_extract(script, {'LOG_DIR': str(missing)})
                 self.assertNotEqual(result.returncode, 0, (result.stdout, result.stderr))
-                self.assertTrue((missing).exists() is False)
+                self.assertIn('Runtime smoke check failed to write its log', result.stderr)
+                self.assertFalse(missing.exists())
 
     def test_import_tee_failure_and_error_log_fails(self):
         script = self._script('Native import and parse check')
@@ -229,10 +233,12 @@ class GodotStepScriptTests(unittest.TestCase):
         self.assertEqual(result.returncode, 9, (result.stdout, result.stderr))
 
         tee_dir = self._import_shim('import-tee')
-        self._fake_godot(tee_dir, 0, ['all fine'])
+        # godot ignores SIGPIPE and exits 0, so only the tee check can fail.
+        self._fake_godot(tee_dir, 0, ['all fine'], ignore_pipe=True)
         missing = Path(self._temp) / 'missing-import'
         result = self._run_extract(script, {'LOG_DIR': str(missing)})
         self.assertNotEqual(result.returncode, 0, (result.stdout, result.stderr))
+        self.assertIn('Godot import failed to write its log', result.stderr)
 
 
 def _shell_quote(text):
