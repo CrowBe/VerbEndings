@@ -38,24 +38,83 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          RUN_EVENT: ${{ github.event.workflow_run.event }}
+          PRS_JSON: ${{ toJSON(github.event.workflow_run.pull_requests) }}
         run: |
           if ! [[ "$HEAD_SHA" =~ ^[0-9a-f]{40}$ ]]; then
             echo "HEAD_SHA is not a 40-character lowercase hex SHA; refusing to rerun the Verify gate." >&2
             exit 1
           fi
-          pr_heads=$(gh api --paginate "repos/$GITHUB_REPOSITORY/commits/$HEAD_SHA/pulls?per_page=100" | jq -r --arg sha "$HEAD_SHA" '.[] | select(.state=="open" and (.head.sha==$sha or .merge_commit_sha==$sha)) | .head.sha')
-          if [ -z "$pr_heads" ]; then
-            echo "No open pull request for Validation head; skipping gate rerun."
+          pr_head=""
+          event_match=$(printf '%s' "${PRS_JSON:-[]}" | jq -r --arg sha "$HEAD_SHA" '(. // []) | [.[] | select(.head.sha == $sha)] | if length == 0 then empty else .[0] | "\(.number) \(.head.sha)" end')
+          if [ -n "$event_match" ]; then
+            event_number=${event_match%% *}
+            event_head=${event_match#* }
+            if [[ "$event_number" =~ ^[0-9]+$ ]]; then
+              if ! event_pr_json=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$event_number"); then
+                echo "Failed to look up pull request #$event_number for Validation head $HEAD_SHA; refusing to skip the gate rerun." >&2
+                exit 1
+              fi
+              event_state=$(printf '%s' "$event_pr_json" | jq -r '.state // empty')
+              if [ "$event_state" != "open" ]; then
+                echo "Pull request #$event_number for Validation head $HEAD_SHA is ${event_state:-unknown}, not open; skipping gate rerun."
+                exit 0
+              fi
+              pr_head=$(printf '%s' "$event_pr_json" | jq -r '.head.sha // empty')
+              if [ -z "$pr_head" ]; then
+                pr_head="$event_head"
+              fi
+            else
+              echo "Event pull request number '$event_number' is not a number; ignoring that entry." >&2
+            fi
+          fi
+          if [ -z "$pr_head" ]; then
+            pr_heads=$(gh api --paginate "repos/$GITHUB_REPOSITORY/commits/$HEAD_SHA/pulls?per_page=100" | jq -r --arg sha "$HEAD_SHA" '.[] | select(.state=="open" and (.head.sha==$sha or .merge_commit_sha==$sha)) | .head.sha')
+            if [ -n "$pr_heads" ]; then
+              pr_head=${pr_heads%%$'\n'*}
+              echo "Open pull request head(s) for Validation head: $pr_heads"
+            fi
+          fi
+          if [ -z "$pr_head" ] && [ "$RUN_EVENT" = "pull_request" ]; then
+            event_number=$(printf '%s' "${PRS_JSON:-[]}" | jq -r '(. // []) | .[0].number // empty')
+            if [[ "$event_number" =~ ^[0-9]+$ ]]; then
+              if event_pr_json=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$event_number" 2>/dev/null); then
+                event_state=$(printf '%s' "$event_pr_json" | jq -r '.state // empty')
+                if [ "$event_state" != "open" ]; then
+                  echo "Pull request #$event_number for Validation head $HEAD_SHA is ${event_state:-unknown}, not open; skipping gate rerun."
+                  exit 0
+                fi
+                pr_head=$(printf '%s' "$event_pr_json" | jq -r '.head.sha // empty')
+                if [ -z "$pr_head" ]; then
+                  pr_head=$(printf '%s' "${PRS_JSON:-[]}" | jq -r '(. // []) | .[0].head.sha // empty')
+                fi
+              fi
+            fi
+          fi
+          if [ -z "$pr_head" ]; then
+            if [ "$RUN_EVENT" = "pull_request" ]; then
+              echo "Validation ran for a pull_request on branch '${HEAD_BRANCH:-unknown}' but no open pull request could be resolved for head $HEAD_SHA; failing visibly instead of skipping the gate rerun." >&2
+              exit 1
+            fi
+            echo "No open pull request for Validation head $HEAD_SHA (event ${RUN_EVENT:-unknown}); skipping gate rerun."
             exit 0
           fi
-          pr_head=${pr_heads%%$'\n'*}
-          echo "Open pull request head(s) for Validation head: $pr_heads"
+          if ! [[ "$pr_head" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "Resolved pull request head '$pr_head' is not a 40-character lowercase hex SHA; refusing to rerun the Verify gate." >&2
+            exit 1
+          fi
           run_id=""
           status=""
           for attempt in 1 2 3 4 5 6 7 8 9 10 11 12; do
             runs=$(gh run list --workflow verify-gate.yml --commit "$pr_head" --event pull_request --json databaseId,status --limit 1)
             run_id=$(printf '%s' "$runs" | jq -r '.[0].databaseId // empty')
             status=$(printf '%s' "$runs" | jq -r '.[0].status // empty')
+            if [ -z "$run_id" ] && [ "$HEAD_SHA" != "$pr_head" ]; then
+              runs=$(gh run list --workflow verify-gate.yml --commit "$HEAD_SHA" --event pull_request --json databaseId,status --limit 1)
+              run_id=$(printf '%s' "$runs" | jq -r '.[0].databaseId // empty')
+              status=$(printf '%s' "$runs" | jq -r '.[0].status // empty')
+            fi
             if [ -z "$run_id" ]; then
               echo "No pull_request Verify gate run found for head $pr_head; nothing to rerun." >&2
               exit 1
