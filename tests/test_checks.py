@@ -32,26 +32,48 @@ class LogTests(unittest.TestCase):
             self.assertNotEqual(run('godot_logs', '--logs', directory, '--allowlist', allow, '--strict-allowlist').returncode, 0)
 
 class WorkflowLoggingTests(unittest.TestCase):
-    def test_discovered_command_exit_codes_without_pipefail(self):
+    def _command(self, workflow):
         import re
+        return next(line.strip()[5:] for line in workflow.splitlines()
+                    if re.match(r'\s*run: python3 -m unittest tests/.*tee ', line))
+
+    def test_workflow_has_no_process_substitution_logging(self):
         workflow = (ROOT / '.github/workflows/validation.yml').read_text()
-        command = next(line.strip()[5:] for line in workflow.splitlines()
-                       if re.match(r'\s*run: python3 -m unittest tests/.*tee ', line))
+        self.assertNotIn('>(', workflow)
+        self.assertNotIn('${LOG_DIR:-', workflow)
+
+    def test_step_propagates_command_and_tee_failures(self):
+        workflow = (ROOT / '.github/workflows/validation.yml').read_text()
+        command = self._command(workflow)
+        # The workflow default shell is bash -eo pipefail {0}; emulate it with -c.
         with tempfile.TemporaryDirectory() as temp:
             fake = Path(temp) / 'python3'
             fake.write_text('#!/bin/bash\nexit "$TEST_EXIT"\n')
             fake.chmod(0o755)
-            for exit_code in (0, 7):
-                for log_dir in (str(Path(temp) / 'logs'), None):
-                    with self.subTest(exit_code=exit_code, log_dir=log_dir):
+            logs = Path(temp) / 'logs'
+            logs.mkdir()
+            cases = [
+                ('ok', 0, str(logs), 0),
+                ('command-failure', 7, str(logs), 7),
+                ('missing-log-dir', 0, str(Path(temp) / 'missing'), None),
+                ('unset-log-dir', 0, None, None),
+                ('command-failure-unset-log-dir', 7, None, None),
+            ]
+            for label, exit_code, log_dir, expected in cases:
+                for launcher in (False, True):
+                    with self.subTest(label=label, pipefail_c=launcher):
                         env = os.environ.copy()
                         env.update(PATH=temp + os.pathsep + env['PATH'], TEST_EXIT=str(exit_code))
                         if log_dir is None:
                             env.pop('LOG_DIR', None)
                         else:
                             env['LOG_DIR'] = log_dir
-                        result = subprocess.run(['bash', '-c', command], env=env, capture_output=True)
-                        self.assertEqual(result.returncode, exit_code, result.stderr)
+                        argv = ['bash', '-o', 'pipefail', '-c', command] if launcher else ['bash', '-eo', 'pipefail', '-c', command]
+                        result = subprocess.run(argv, env=env, capture_output=True)
+                        if expected is None:
+                            self.assertNotEqual(result.returncode, 0, (result.stdout, result.stderr))
+                        else:
+                            self.assertEqual(result.returncode, expected, result.stderr)
 
 class RepoTests(unittest.TestCase):
     def setUp(self):
