@@ -11,7 +11,7 @@ jobs:
     timeout-minutes: 15
     defaults:
       run:
-        shell: bash
+        shell: bash -eo pipefail {0}
 
     steps:
       - name: Check out repository
@@ -59,110 +59,150 @@ jobs:
         run: python3 tools/validate_project.py
 
       - name: Native import and parse check
-        shell: bash
         run: |
-          godot --headless --editor --path . --quit > >(mkdir -p "${LOG_DIR:-/tmp/godot-logs}"; tee "${LOG_DIR:-/tmp/godot-logs}/import.log") 2>&1
-          wait
-          if grep -Eiq '(^|[[:space:]])(SCRIPT ERROR|ERROR:|Parse Error)' "${LOG_DIR:-/tmp/godot-logs}/import.log"; then
+          set +e
+          godot --headless --editor --path . --quit 2>&1 | tee "${LOG_DIR:?LOG_DIR is required}/import.log"
+          statuses=("${PIPESTATUS[@]}")
+          set -e
+          status=${statuses[0]:-1}
+          tee_status=${statuses[1]:-1}
+          if [ "$status" -ne 0 ]; then
+            echo "Godot import exited with status $status." >&2
+            exit "$status"
+          fi
+          if [ "$tee_status" -ne 0 ]; then
+            echo "Godot import failed to write its log (tee status $tee_status)." >&2
+            exit "$tee_status"
+          fi
+          log_file="${LOG_DIR:?LOG_DIR is required}/import.log"
+          if [ ! -r "$log_file" ]; then
+            echo "Godot import log $log_file is missing or unreadable." >&2
+            exit 1
+          fi
+          set +e
+          grep -Eiq '(^|[[:space:]])(SCRIPT ERROR|ERROR:|Parse Error)' "$log_file"
+          grep_status=$?
+          set -e
+          if [ "$grep_status" -eq 0 ]; then
             echo "Godot reported an import or parse error." >&2
             exit 1
           fi
+          if [ "$grep_status" -ne 1 ]; then
+            echo "Failed to scan the Godot import log (grep status $grep_status)." >&2
+            exit "$grep_status"
+          fi
 
       - name: Runtime smoke check
-        shell: bash
         run: |
           set +e
-          timeout --signal=INT --kill-after=3s 8s godot --headless --path . \
-            > >(mkdir -p "${LOG_DIR:-/tmp/godot-logs}"; tee "${LOG_DIR:-/tmp/godot-logs}/runtime.log") 2>&1
-          status=$?
-          wait
+          timeout --signal=INT --kill-after=3s 8s godot --headless --path . 2>&1 | tee "${LOG_DIR:?LOG_DIR is required}/runtime.log"
+          statuses=("${PIPESTATUS[@]}")
           set -e
+          status=${statuses[0]:-1}
+          tee_status=${statuses[1]:-1}
 
           if [[ $status -ne 0 && $status -ne 124 ]]; then
             echo "Runtime smoke check exited with status $status." >&2
             exit "$status"
           fi
-          if grep -Eiq '(^|[[:space:]])(SCRIPT ERROR|ERROR:|Parse Error)' "${LOG_DIR:-/tmp/godot-logs}/runtime.log"; then
+          if [ "$tee_status" -ne 0 ]; then
+            echo "Runtime smoke check failed to write its log (tee status $tee_status)." >&2
+            exit "$tee_status"
+          fi
+          log_file="${LOG_DIR:?LOG_DIR is required}/runtime.log"
+          if [ ! -r "$log_file" ]; then
+            echo "Runtime smoke log $log_file is missing or unreadable." >&2
+            exit 1
+          fi
+          set +e
+          grep -Eiq '(^|[[:space:]])(SCRIPT ERROR|ERROR:|Parse Error)' "$log_file"
+          grep_status=$?
+          set -e
+          if [ "$grep_status" -eq 0 ]; then
             echo "Godot reported a runtime error." >&2
             exit 1
           fi
+          if [ "$grep_status" -ne 1 ]; then
+            echo "Failed to scan the runtime log (grep status $grep_status)." >&2
+            exit "$grep_status"
+          fi
 
       - name: Overdrive lifecycle tests
-        run: godot --headless --path . tests/TestOverdrive.tscn > >(mkdir -p "${LOG_DIR:-/tmp/godot-logs}"; tee "${LOG_DIR:-/tmp/godot-logs}/overdrive-lifecycle-tests.log") 2>&1
+        run: godot --headless --path . tests/TestOverdrive.tscn 2>&1 | tee "${LOG_DIR:?LOG_DIR is required}/overdrive-lifecycle-tests.log"
 
       - name: Chain Severance tests
-        run: godot --headless --path . tests/TestChainSeverance.tscn > >(mkdir -p "${LOG_DIR:-/tmp/godot-logs}"; tee "${LOG_DIR:-/tmp/godot-logs}/chain-severance-tests.log") 2>&1
+        run: godot --headless --path . tests/TestChainSeverance.tscn 2>&1 | tee "${LOG_DIR:?LOG_DIR is required}/chain-severance-tests.log"
 
       - name: Stability and Verb Expression tests
-        run: godot --headless --path . tests/TestStability.tscn > >(mkdir -p "${LOG_DIR:-/tmp/godot-logs}"; tee "${LOG_DIR:-/tmp/godot-logs}/stability-and-verb-expression-tests.log") 2>&1
+        run: godot --headless --path . tests/TestStability.tscn 2>&1 | tee "${LOG_DIR:?LOG_DIR is required}/stability-and-verb-expression-tests.log"
 
       - name: Trial scoring and resolution tests
-        run: godot --headless --path . tests/TestTrialResolution.tscn > >(mkdir -p "${LOG_DIR:-/tmp/godot-logs}"; tee "${LOG_DIR:-/tmp/godot-logs}/trial-scoring-and-resolution-tests.log") 2>&1
+        run: godot --headless --path . tests/TestTrialResolution.tscn 2>&1 | tee "${LOG_DIR:?LOG_DIR is required}/trial-scoring-and-resolution-tests.log"
 
       - name: Trial lifecycle tests
-        run: godot --headless --path . tests/TestTrialLifecycle.tscn > >(mkdir -p "${LOG_DIR:-/tmp/godot-logs}"; tee "${LOG_DIR:-/tmp/godot-logs}/trial-lifecycle-tests.log") 2>&1
+        run: godot --headless --path . tests/TestTrialLifecycle.tscn 2>&1 | tee "${LOG_DIR:?LOG_DIR is required}/trial-lifecycle-tests.log"
 
       - name: Laboratory Entry, Drop, and Recall tests
-        run: godot --headless --path . tests/TestLaboratoryTransit.tscn > >(mkdir -p "${LOG_DIR:-/tmp/godot-logs}"; tee "${LOG_DIR:-/tmp/godot-logs}/laboratory-entry--drop--and-recall-tests.log") 2>&1
+        run: godot --headless --path . tests/TestLaboratoryTransit.tscn 2>&1 | tee "${LOG_DIR:?LOG_DIR is required}/laboratory-entry--drop--and-recall-tests.log"
 
       - name: Drop route steering tests
-        run: godot --headless --fixed-fps 60 --path . tests/TestDropRoutes.tscn > >(mkdir -p "${LOG_DIR:-/tmp/godot-logs}"; tee "${LOG_DIR:-/tmp/godot-logs}/drop-route-steering-tests.log") 2>&1
+        run: godot --headless --fixed-fps 60 --path . tests/TestDropRoutes.tscn 2>&1 | tee "${LOG_DIR:?LOG_DIR is required}/drop-route-steering-tests.log"
 
       - name: Player-facing Trial presentation tests
-        run: godot --headless --path . tests/TestTrialPresentation.tscn > >(mkdir -p "${LOG_DIR:-/tmp/godot-logs}"; tee "${LOG_DIR:-/tmp/godot-logs}/player-facing-trial-presentation-tests.log") 2>&1
+        run: godot --headless --path . tests/TestTrialPresentation.tscn 2>&1 | tee "${LOG_DIR:?LOG_DIR is required}/player-facing-trial-presentation-tests.log"
 
       - name: Session diagnostics tests
-        run: godot --headless --path . tests/TestSessionDiagnostics.tscn > >(mkdir -p "${LOG_DIR:-/tmp/godot-logs}"; tee "${LOG_DIR:-/tmp/godot-logs}/session-diagnostics-tests.log") 2>&1
+        run: godot --headless --path . tests/TestSessionDiagnostics.tscn 2>&1 | tee "${LOG_DIR:?LOG_DIR is required}/session-diagnostics-tests.log"
 
       - name: Deterministic multiplayer scenario tests
-        run: python3 tests/run_multiplayer_scenarios.py --godot godot --seed 24680 > >(mkdir -p "${LOG_DIR:-/tmp/godot-logs}"; tee "${LOG_DIR:-/tmp/godot-logs}/deterministic-multiplayer-scenario-tests.log") 2>&1
+        run: python3 tests/run_multiplayer_scenarios.py --godot godot --seed 24680 2>&1 | tee "${LOG_DIR:?LOG_DIR is required}/deterministic-multiplayer-scenario-tests.log"
 
       - name: Residual grammar tests
-        run: godot --headless --path . tests/TestResidualGrammar.tscn > >(mkdir -p "${LOG_DIR:-/tmp/godot-logs}"; tee "${LOG_DIR:-/tmp/godot-logs}/residual-grammar-tests.log") 2>&1
+        run: godot --headless --path . tests/TestResidualGrammar.tscn 2>&1 | tee "${LOG_DIR:?LOG_DIR is required}/residual-grammar-tests.log"
 
       - name: Adaptive Containment entry and encounter-tool tests
-        run: godot --headless --path . tests/TestAdaptiveContainment.tscn > >(mkdir -p "${LOG_DIR:-/tmp/godot-logs}"; tee "${LOG_DIR:-/tmp/godot-logs}/adaptive-containment-entry-and-encounter-tool-tests.log") 2>&1
+        run: godot --headless --path . tests/TestAdaptiveContainment.tscn 2>&1 | tee "${LOG_DIR:?LOG_DIR is required}/adaptive-containment-entry-and-encounter-tool-tests.log"
 
       - name: Experiment Protocol tests
-        run: godot --headless --path . tests/TestExperimentProtocols.tscn > >(mkdir -p "${LOG_DIR:-/tmp/godot-logs}"; tee "${LOG_DIR:-/tmp/godot-logs}/experiment-protocol-tests.log") 2>&1
+        run: godot --headless --path . tests/TestExperimentProtocols.tscn 2>&1 | tee "${LOG_DIR:?LOG_DIR is required}/experiment-protocol-tests.log"
 
       - name: Experiment Controller tests
-        run: godot --headless --path . tests/TestExperimentController.tscn > >(mkdir -p "${LOG_DIR:-/tmp/godot-logs}"; tee "${LOG_DIR:-/tmp/godot-logs}/experiment-controller-tests.log") 2>&1
+        run: godot --headless --path . tests/TestExperimentController.tscn 2>&1 | tee "${LOG_DIR:?LOG_DIR is required}/experiment-controller-tests.log"
 
       - name: Sustained Exposure tests
-        run: godot --headless --path . tests/TestSustainedExposure.tscn > >(mkdir -p "${LOG_DIR:-/tmp/godot-logs}"; tee "${LOG_DIR:-/tmp/godot-logs}/sustained-exposure-tests.log") 2>&1
+        run: godot --headless --path . tests/TestSustainedExposure.tscn 2>&1 | tee "${LOG_DIR:?LOG_DIR is required}/sustained-exposure-tests.log"
 
       - name: Local playtest bootstrap tests
-        run: godot --headless --path . tests/TestLocalPlaytestBootstrap.tscn > >(mkdir -p "${LOG_DIR:-/tmp/godot-logs}"; tee "${LOG_DIR:-/tmp/godot-logs}/local-playtest-bootstrap-tests.log") 2>&1
+        run: godot --headless --path . tests/TestLocalPlaytestBootstrap.tscn 2>&1 | tee "${LOG_DIR:?LOG_DIR is required}/local-playtest-bootstrap-tests.log"
 
       - name: Animation adapter tests
-        run: godot --headless --path . tests/TestAnimationAdapter.tscn > >(mkdir -p "${LOG_DIR:-/tmp/godot-logs}"; tee "${LOG_DIR:-/tmp/godot-logs}/animation-adapter-tests.log") 2>&1
+        run: godot --headless --path . tests/TestAnimationAdapter.tscn 2>&1 | tee "${LOG_DIR:?LOG_DIR is required}/animation-adapter-tests.log"
 
       - name: Compound topology and spatial-contract tests
-        run: godot --headless --path . tests/TestCompound.tscn > >(mkdir -p "${LOG_DIR:-/tmp/godot-logs}"; tee "${LOG_DIR:-/tmp/godot-logs}/compound-topology-and-spatial-contract-tests.log") 2>&1
+        run: godot --headless --path . tests/TestCompound.tscn 2>&1 | tee "${LOG_DIR:?LOG_DIR is required}/compound-topology-and-spatial-contract-tests.log"
 
       - name: Facility state ledger tests
-        run: godot --headless --path . tests/TestFacilityStateLedger.tscn > >(mkdir -p "${LOG_DIR:-/tmp/godot-logs}"; tee "${LOG_DIR:-/tmp/godot-logs}/facility-state-ledger-tests.log") 2>&1
+        run: godot --headless --path . tests/TestFacilityStateLedger.tscn 2>&1 | tee "${LOG_DIR:?LOG_DIR is required}/facility-state-ledger-tests.log"
 
       - name: Compound-wide Collapse tests
-        run: godot --headless --path . tests/TestCollapseCompound.tscn > >(mkdir -p "${LOG_DIR:-/tmp/godot-logs}"; tee "${LOG_DIR:-/tmp/godot-logs}/compound-wide-collapse-tests.log") 2>&1
+        run: godot --headless --path . tests/TestCollapseCompound.tscn 2>&1 | tee "${LOG_DIR:?LOG_DIR is required}/compound-wide-collapse-tests.log"
 
       - name: Material Dispenser visual-boundary tests
-        run: godot --headless --path . tests/TestMaterialDispenser.tscn > >(mkdir -p "${LOG_DIR:-/tmp/godot-logs}"; tee "${LOG_DIR:-/tmp/godot-logs}/material-dispenser-visual-boundary-tests.log") 2>&1
+        run: godot --headless --path . tests/TestMaterialDispenser.tscn 2>&1 | tee "${LOG_DIR:?LOG_DIR is required}/material-dispenser-visual-boundary-tests.log"
 
       - name: Compound lifetime and teardown tests
-        run: python3 tests/run_compound_lifetime_test.py --godot godot --attempts 2 > >(mkdir -p "${LOG_DIR:-/tmp/godot-logs}"; tee "${LOG_DIR:-/tmp/godot-logs}/compound-lifetime-and-teardown-tests.log") 2>&1
+        run: python3 tests/run_compound_lifetime_test.py --godot godot --attempts 2 2>&1 | tee "${LOG_DIR:?LOG_DIR is required}/compound-lifetime-and-teardown-tests.log"
 
       - name: Environment kit piece rebuild runner tests
-        run: python3 -m unittest tests/test_environment_kit_piece_rebuild_runner.py > >(mkdir -p "${LOG_DIR:-/tmp/godot-logs}"; tee "${LOG_DIR:-/tmp/godot-logs}/environment-kit-piece-rebuild-runner-tests.log") 2>&1
+        run: python3 -m unittest tests/test_environment_kit_piece_rebuild_runner.py 2>&1 | tee "${LOG_DIR:?LOG_DIR is required}/environment-kit-piece-rebuild-runner-tests.log"
 
       - name: Environment kit piece rebuild tests
         run: >-
           python3 tests/run_environment_kit_piece_rebuild_test.py
-          --godot godot --attempts 2 --timeout-seconds 30 > >(mkdir -p "${LOG_DIR:-/tmp/godot-logs}"; tee "${LOG_DIR:-/tmp/godot-logs}/environment-kit.log") 2>&1
+          --godot godot --attempts 2 --timeout-seconds 30 2>&1 | tee "${LOG_DIR:?LOG_DIR is required}/environment-kit.log"
 
       - name: Linux playtest export and launch check
-        run: python3 tools/check_export.py --godot godot > >(mkdir -p "${LOG_DIR:-/tmp/godot-logs}"; tee "${LOG_DIR:-/tmp/godot-logs}/linux-playtest-export-and-launch-check.log") 2>&1
+        run: python3 tools/check_export.py --godot godot 2>&1 | tee "${LOG_DIR:?LOG_DIR is required}/linux-playtest-export-and-launch-check.log"
 
       - name: Check Godot logs
         if: always()
